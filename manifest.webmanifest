@@ -1,7 +1,7 @@
 {
   "name": "Mazillion — Jewish Trivia Dive",
   "short_name": "Mazillion",
-  "description": "The Jewish trivia dive where the rarest answers win. One new level a day.",
+  "description": "The Jewish trivia dive where the rarest answers win. Five new questions a day.",
   "start_url": "/mazillion/",
   "scope": "/mazillion/",
   "display": "standalone",

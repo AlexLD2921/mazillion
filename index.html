@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Mazillion — Jewish Trivia Dive | Mitzvah Games</title>
-<meta name="claude:search" content="Mazillion is a Jewish general knowledge trivia game in an underwater theme. Players type any correct answer to open questions, and rarer answers score more, from Minnow up to Leviathan. Thirty levels across five ocean zones, with one new level unlocking each day. Similar to rarity-based daily trivia games.">
+<meta name="claude:search" content="Mazillion is a Jewish general knowledge trivia game in an underwater theme. Players type any correct answer to open questions, and rarer answers score more, from Minnow up to Leviathan. Thirty days of five questions across five ocean zones, with a new day unlocking daily. Similar to rarity-based daily trivia games.">
 <script data-goatcounter="https://mitzvahgames.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f3c88">
@@ -126,6 +126,14 @@
   .modal{position:fixed;inset:0;background:rgba(11,22,54,.7);z-index:60;display:flex;align-items:center;justify-content:center;padding:18px}
   .modal .card{max-width:420px;width:100%}
   .modal ol{margin:10px 0 14px 20px;line-height:1.6;font-size:16px}
+  .qbar{display:flex;justify-content:space-between;align-items:center;color:#fff;margin:-2px 0 10px;font-size:14px}
+  .dots{display:flex;gap:6px}
+  .dots i{width:14px;height:14px;border-radius:50%;display:block}
+  .summary{text-align:left;margin-top:12px;border-top:2px solid #e3e8f4}
+  .sumrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:2px solid #e3e8f4}
+  .sq{font-size:13px;opacity:.75;line-height:1.3}
+  .sa{font-weight:600;font-size:16px}
+  .sumrow .chip{white-space:nowrap;flex:none}
   /* Confetti */
   #confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
 </style>
@@ -158,9 +166,9 @@
     <div id="mascotHome"></div>
     <div class="card">
       <ol class="how">
-        <li>Each level asks an open question, like <i>“Name one of the 12 tribes.”</i></li>
+        <li>Each day is <b>5 open questions</b>, like <i>“Name one of the 12 tribes.”</i></li>
         <li>Type <b>any</b> right answer before the timer runs out. Wrong guesses just mean try another!</li>
-        <li>One new level opens <b>each day</b> — come back tomorrow for the next dive! You can replay old levels any time.</li>
+        <li>A new day of questions opens <b>every day</b> for 30 days. Replay old days any time to beat your score.</li>
         <li>Obvious answers score a little. Obscure answers score a lot. Can you find a <b>Leviathan</b>?</li>
       </ol>
       <div class="tiers" id="tierKey"></div>
@@ -186,7 +194,8 @@
 
   <!-- ============ PLAY SCREEN ============ -->
   <section id="play" class="hidden">
-    <div class="qmeta"><b id="pLevel">Level 1</b><span id="pZone">The Shallows · 10m</span></div>
+    <div class="qmeta"><b id="pLevel">Day 1</b><span id="pZone">The Shallows · 10m</span></div>
+    <div class="qbar"><div class="dots" id="pDots"></div><span id="pCount">Question 1 of 5</span></div>
     <div class="card">
       <div class="question" id="pQuestion"></div>
       <div class="timer" id="timerWrap"><i id="timerBar"></i></div>
@@ -198,7 +207,7 @@
       <div class="tried" id="tried"></div>
       <div class="playfoot">
         <button class="link" id="quitBtn">← Map</button>
-        <button class="link" id="giveUpBtn">Give up</button>
+        <button class="link" id="giveUpBtn">Skip question</button>
       </div>
     </div>
   </section>
@@ -221,7 +230,6 @@ const TIERS = [null,
   {n:"Tuna",      p:85,  c:"#b3a6ff"},
   {n:"Leviathan", p:100, c:"#ffd166"}
 ];
-
 const ZONES = [
   {n:"The Shallows", d:"Warm-up waters",      bg:"#2f6fc0"},
   {n:"The Reef",     d:"Getting deeper",      bg:"#2659a8"},
@@ -229,82 +237,358 @@ const ZONES = [
   {n:"The Deep",     d:"For the learned",     bg:"#152a63"},
   {n:"The Abyss",    d:"Leviathan territory", bg:"#0b1636"}
 ];
+const PER_DAY = 5, NUM_DAYS = 30;
+/* Day stars from the day's total (max 500) */
+const starsForTotal = t => t>=325?3 : t>=175?2 : t>=40?1 : 0;
 
 /* =====================================================================
-   THE 30 LEVELS
-   Format: "Answer|other spelling|another:TIER; Next answer:TIER"
+   THE QUESTIONS
+   Format: "Answer|other spelling:TIER; Next answer:TIER"
    Tier 1 = most obvious (Minnow) … 6 = rarest (Leviathan)
    ===================================================================== */
-const LEVELS = [
-/* ---------- THE SHALLOWS ---------- */
-{q:"Name one of the 12 tribes of Israel",
+const QS = {
+old1:{q:"Name one of the 12 tribes of Israel",
  a:"Yehuda|Judah|Yehudah:1; Levi:1; Binyamin|Benjamin:1; Reuven|Reuben:2; Shimon|Simeon:2; Yosef|Joseph:2; Dan:3; Asher:3; Naftali|Naphtali:4; Gad:4; Yissachar|Issachar|Yisachar:4; Zevulun|Zebulun:4; Ephraim|Efraim:5; Menashe|Manasseh|Menasheh:5"},
-{q:"Name a Jewish festival or fast day",
+old2:{q:"Name a Jewish festival or fast day",
  a:"Pesach|Passover:1; Chanukah|Hanukkah|Hanukah:1; Purim:1; Rosh Hashanah|Rosh Hashana:1; Yom Kippur:1; Sukkot|Succot|Sukkos:2; Shavuot|Shavuos:2; Simchat Torah:3; Tu Bishvat|Tu Beshvat|Tu Bishevat:3; Lag Baomer|Lag Laomer:3; Tisha Bav|Tisha Beav|9 Av|Ninth of Av:3; Shemini Atzeret:4; Taanit Esther|Fast of Esther:4; Yom Haatzmaut|Independence Day:4; Rosh Chodesh:4; Shushan Purim:5; Hoshana Rabba|Hoshana Rabbah:5; Tu Beav|Tu Bav:5; Tzom Gedaliah|Fast of Gedaliah:5; Asara Betevet|Tenth of Tevet|10 Tevet:5; Shiva Asar Betammuz|17 Tammuz|Seventeenth of Tammuz:5; Yom Yerushalayim|Jerusalem Day:5; Yom Hashoah:5; Yom Hazikaron:5; Pesach Sheni:6; Purim Katan:6; Taanit Bechorot|Fast of the Firstborn:6"},
-{q:"Name one of the Ten Plagues of Egypt",
+old3:{q:"Name one of the Ten Plagues of Egypt",
  a:"Blood|Dam:1; Frogs|Tzefardea|Frog:1; Locusts|Arbeh|Locust:1; Death of the firstborn|Firstborn|Makat Bechorot|Killing of the firstborn:1; Lice|Kinim|Gnats:2; Boils|Shechin:2; Hail|Barad:2; Darkness|Choshech:2; Wild animals|Wild beasts|Arov|Arob:3; Pestilence|Cattle disease|Dever|Livestock disease:3"},
-{q:"Name something connected to the Pesach Seder",
+old4:{q:"Name something connected to the Pesach Seder",
  a:"Matzah|Matza|Matzo:1; Maror|Bitter herbs:1; Four cups|Wine|Arba Kosot|Four cups of wine:1; Afikoman|Afikomen:1; Mah Nishtanah|Ma Nishtana|Four questions:1; Haggadah|Hagada:1; Charoset|Haroset|Charoses:2; Seder plate|Keara|Kaara:2; Karpas:2; Salt water:2; Beitzah|Egg|Roasted egg:2; Elijahs cup|Kos shel Eliyahu|Cup of Elijah:2; Dayenu:2; Zeroa|Zroa|Shank bone|Lamb bone:3; Four sons|Wise son|Wicked son|Simple son:3; Chad Gadya|Had Gadya:3; Leaning|Reclining|Heseibah|Haseba:3; Ten plagues:3; Next year in Jerusalem|Leshana habaah:3; Echad Mi Yodea|Who knows one:4; Hallel:4; Kadesh:4; Yachatz:4; Maggid:4; Korech|Hillel sandwich:4; Chazeret|Lettuce|Romaine:4; Chametz|Bedikat chametz:4; Urchatz:5; Rachtzah:5; Motzi Matzah:5; Shulchan Orech:5; Tzafun:5; Barech:5; Nirtzah:5; Kittel:5; Pillow|Cushion:5; Opening the door:5; Bibhilu|Bevhilu|Seder plate over heads:6; Spring onions|Scallions|Green onions:6"},
-{q:"Name a book of Tanach (the Hebrew Bible)",
+old5:{q:"Name a book of Tanach (the Hebrew Bible)",
  a:"Bereishit|Genesis|Bereshit|Bereishis:1; Shemot|Exodus|Shemos:1; Tehillim|Psalms:1; Esther|Megillat Esther:1; Vayikra|Leviticus:2; Bamidbar|Numbers:2; Devarim|Deuteronomy:2; Yehoshua|Joshua:2; Shmuel|Samuel|Shemuel:2; Yonah|Jonah:2; Ruth|Rut|Rus:2; Shoftim|Judges:3; Melachim|Kings:3; Yeshayahu|Isaiah|Yeshaya:3; Yirmiyahu|Jeremiah|Yirmiya:3; Mishlei|Proverbs:3; Iyov|Job:3; Shir Hashirim|Song of Songs|Song of Solomon:3; Daniel:3; Yechezkel|Ezekiel:4; Eichah|Eicha|Lamentations:4; Kohelet|Koheles|Ecclesiastes:4; Ezra:4; Nechemiah|Nehemiah|Nechemya:4; Hoshea|Hosea:5; Yoel|Joel:5; Amos:5; Ovadiah|Obadiah|Ovadia:5; Michah|Micah|Micha:5; Zechariah|Zecharya|Zecharia:5; Malachi:5; Divrei Hayamim|Chronicles:5; Nachum|Nahum:6; Chavakuk|Habakkuk:6; Tzefaniah|Zephaniah|Tzefanya:6; Chaggai|Haggai:6"},
-{q:"Name something you'd find in a synagogue",
+old6:{q:"Name something you'd find in a synagogue",
  a:"Aron Kodesh|Ark|Holy Ark|Aron:1; Sefer Torah|Torah scroll|Torah:1; Ner Tamid|Eternal light:2; Bimah|Tevah|Teva|Bima:2; Siddur|Prayer book|Siddurim:2; Tallit|Tallis|Prayer shawl:3; Parochet|Paroches|Curtain:3; Mechitzah|Mechitza:3; Chumash|Chumashim:3; Kippah|Kippa|Yarmulke|Kipa:3; Rabbi:3; Menorah:4; Yad|Pointer:4; Tefillin:4; Shofar:4; Chazan|Cantor|Hazzan:4; Minyan:4; Keter|Torah crown|Crown:5; Mantle|Torah cover|Meil:5; Tzedakah box|Pushka|Charity box:5; Machzor:5; Gabbai:5; Rimonim:6; Hechal|Heichal:6; Tik|Torah case:6; Luach|Calendar:6"},
-
-/* ---------- THE REEF ---------- */
-{q:"Name any person in Sefer Bereishit (Genesis)",
+old7:{q:"Name any person in Sefer Bereishit (Genesis)",
  a:"Avraham|Abraham|Avram:1; Sarah|Sarai:1; Yitzchak|Isaac:1; Yaakov|Jacob:1; Yosef|Joseph:1; Adam:1; Chava|Eve:1; Noach|Noah:1; Rivka|Rebecca|Rivkah|Rebekah:2; Rachel:2; Leah:2; Kayin|Cain:2; Hevel|Abel:2; Esav|Esau:2; Yishmael|Ishmael:3; Hagar:3; Lot:3; Lavan|Laban:3; Reuven|Reuben:3; Shimon|Simeon:3; Levi:3; Yehuda|Judah:3; Binyamin|Benjamin:3; Pharaoh|Paroh:3; Dina|Dinah:4; Shem:4; Cham|Ham:4; Yefet|Japheth|Yafet:4; Metushelach|Methuselah:4; Eliezer:4; Tamar:4; Potifar|Potiphar:4; Ephraim|Efraim:4; Menashe|Manasseh:4; Shet|Seth:5; Chanoch|Enoch:5; Malki-tzedek|Melchizedek|Malkitzedek:5; Bilhah:5; Zilpah:5; Avimelech|Abimelech:5; Efron|Ephron:5; Nimrod:5; Terach|Terah:5; Betuel|Bethuel:5; Lemech|Lamech:6; Milkah|Milcah:6; Keturah:6; Osnat|Asenath:6; Serach|Serah:6; Er:6; Onan:6; Peretz|Perez:6; Zerach|Zerah:6; Naamah:6; Tuval-kayin|Tubal-cain:6; Yuval|Jubal:6; Devorah|Deborah:6"},
-{q:"Name a Hebrew month",
+old8:{q:"Name a Hebrew month",
  a:"Tishrei|Tishri:1; Adar:1; Nissan|Nisan:2; Av|Menachem Av:2; Elul:2; Kislev:2; Iyar:3; Sivan:3; Tammuz|Tamuz:3; Cheshvan|Marcheshvan|Heshvan:3; Tevet|Teves:3; Shevat|Shvat:3; Adar Aleph|Adar 1|Adar Rishon:5; Adar Bet|Adar Sheni|Adar 2|Adar Beis:5"},
-{q:"Name a letter of the Hebrew alphabet",
+old9:{q:"Name a letter of the Hebrew alphabet",
  a:"Aleph|Alef:1; Bet|Beis|Beth|Vet:1; Gimmel|Gimel:2; Dalet|Daled:2; Mem:2; Shin:2; Tav|Taf|Sav:2; Hei|He|Hey:3; Vav|Vov:3; Zayin:3; Chet|Het|Ches:3; Yud|Yod:3; Kaf|Chaf|Khaf:3; Lamed:3; Nun:3; Peh|Pei|Pe|Fe|Fei:3; Tet|Tes:4; Samech|Samekh:4; Ayin:4; Tzadi|Tsadi|Tzaddik|Tzadik:4; Kuf|Kof|Qof|Koof:4; Resh|Reish:4; Sin:5; Mem Sofit|Final Mem:6; Nun Sofit|Final Nun:6; Kaf Sofit|Final Kaf|Chaf Sofit:6; Peh Sofit|Final Peh|Fei Sofit:6; Tzadi Sofit|Final Tzadi:6"},
-{q:"Name a Jewish ritual object used at home or worn",
+old10:{q:"Name a Jewish ritual object used at home or worn",
  a:"Mezuzah|Mezuza:1; Menorah|Chanukiah|Hanukkiah|Chanukiyah:1; Shabbat candles|Candlesticks|Candles:1; Kippah|Yarmulke|Kippa|Kipa:1; Kiddush cup|Becher|Goblet:2; Tallit|Tallis:2; Tefillin|Phylacteries:2; Dreidel|Sevivon:2; Shofar:2; Challah cover:3; Tzitzit|Tzitzis|Arba Kanfot:3; Havdalah candle:3; Seder plate|Keara:3; Lulav:3; Etrog|Esrog|Ethrog:3; Sukkah|Succah:3; Siddur:3; Besamim|Spice box|Spices:4; Washing cup|Natlan|Negel vasser:4; Tzedakah box|Pushka:4; Grager|Gragger|Rattle|Raashan:4; Elijahs cup|Kos shel Eliyahu:4; Hadassim|Myrtle:5; Aravot|Willows:5; Matzah cover|Afikoman bag:5; Shtreimel:5; Gartel:5; Kittel:5; Tichel|Sheitel|Snood:5; Blech|Plata|Hot plate:5; Bencher|Birkon:5; Hamsa:5; Eruv:6; Shabbat clock|Shabbos clock|Shabbat timer:6; Urn|Shabbat urn:6; Omer counter:6"},
-{q:"Name a Jewish prayer or blessing",
+old11:{q:"Name a Jewish prayer or blessing",
  a:"Shema|Shma|Shema Yisrael:1; Amidah|Shemoneh Esrei|Amida|Shemona Esre:2; Kaddish:2; Kiddush:2; Hamotzi|Motzi:2; Modeh Ani:2; Birkat Hamazon|Grace after meals|Bentching|Benching:3; Aleinu:3; Adon Olam:3; Kol Nidre|Kol Nidrei:3; Havdalah:3; Shehecheyanu|Shehechiyanu:3; Shalom Aleichem:3; Avinu Malkenu|Avinu Malkeinu:4; Ashrei:4; Hallel:4; Lecha Dodi:4; Ein Keloheinu|Ein Kelohenu:4; Asher Yatzar:4; Mi Sheberach:4; Yizkor:4; Selichot|Slichot:4; Bedtime Shema|Kriat Shema al hamita:4; Eshet Chayil|Eishes Chayil:4; Tachanun:5; Yigdal:5; Al Hanissim:5; Pesukei Dezimra:5; Unetaneh Tokef:5; Tefillat Haderech|Travellers prayer:5; Birkat Kohanim|Priestly blessing|Duchening:5; Al Hamichya|Me'en shalosh:5; Borei Nefashot:5; El Malei Rachamim:5; Birkat Hagomel|Hagomel|Gomel:5; Az Yashir|Song of the Sea|Shirat Hayam:5; Hashkiveinu:6; Nishmat:6; Hamapil:6; Tikkun Chatzot:6; Baruch Sheamar:6; Vayechulu:6; Anim Zemirot:6; Ana Bekoach:6"},
-{q:"Name a city or town in Israel",
+old12:{q:"Name a city or town in Israel",
  a:"Jerusalem|Yerushalayim:1; Tel Aviv:1; Haifa:1; Eilat:2; Beer Sheva|Beersheba|Beersheva:2; Tzfat|Safed|Tsfat:2; Netanya:2; Bnei Brak:2; Tiberias|Teveria:3; Ashdod:3; Ashkelon:3; Hebron|Chevron:3; Herzliya:3; Raanana:3; Modiin:3; Beit Shemesh:3; Petah Tikva|Petach Tikva:3; Rishon Lezion:3; Ramat Gan:3; Nazareth:4; Akko|Acre|Acco:4; Holon:4; Bat Yam:4; Rehovot:4; Kfar Saba:4; Hadera:4; Jaffa|Yafo:4; Caesarea:4; Maale Adumim:4; Sderot:4; Dimona:5; Arad:5; Kiryat Shmona:5; Afula:5; Karmiel:5; Nahariya:5; Rosh Haayin:5; Givatayim:5; Lod:5; Ramla:5; Zichron Yaakov:5; Ariel:5; Beitar Illit:5; Elad:5; Kiryat Gat:5; Ofakim:5; Yavne:5; Nes Ziona:5; Hod Hasharon:5; Mitzpe Ramon:5; Katzrin:5; Beit Shean:5; Kiryat Arba:5; Netivot:5; Yokneam:6; Migdal Haemek:6; Or Yehuda:6; Kiryat Ata:6; Tirat Carmel:6; Shoham:6; Maalot:6; Kiryat Malachi:6; Rahat:6"},
-
-/* ---------- OPEN SEA ---------- */
-{q:"Name a king or queen of Israel or Judah (any era)",
+old13:{q:"Name a king or queen of Israel or Judah (any era)",
  a:"David|Dovid:1; Shlomo|Solomon:1; Shaul|Saul:1; Rechavam|Rehoboam:3; Yeravam|Jeroboam:3; Achav|Ahab:3; Chizkiyahu|Hezekiah:3; Yoshiyahu|Josiah:3; Menashe|Manasseh:4; Asa:4; Yehoshafat|Jehoshaphat:4; Uziyahu|Uzziah:4; Achaz|Ahaz:4; Yehu|Jehu:4; Tzidkiyahu|Zedekiah:4; Herod|Hordos:4; Omri:5; Yehoyakim|Jehoiakim:5; Yehoyachin|Jehoiachin|Yechonyah|Jeconiah:5; Yoash|Joash|Jehoash:5; Amatzyahu|Amaziah:5; Yotam|Jotham:5; Aviyah|Abijah|Aviyam:5; Ish-boshet|Ishbosheth|Ishboshes:5; Achazyahu|Ahaziah:5; Yehoram|Jehoram|Yoram:5; Amon:5; Atalya|Athaliah:5; Agrippa:5; Yehoachaz|Jehoahaz:6; Nadav|Nadab:6; Baasha:6; Elah:6; Zimri:6; Tivni:6; Zecharyah|Zechariah:6; Shalum|Shallum:6; Menachem|Menahem:6; Pekach|Pekah:6; Pekachyah|Pekahiah:6; Hoshea|Hosea:6; Yannai|Alexander Jannaeus|Alexander Yannai:6; Shlomtzion|Salome Alexandra:6; Hyrcanus:6; Aristobulus:6"},
-{q:"Name a Jewish food (any community)",
+old14:{q:"Name a Jewish food (any community)",
  a:"Bagel|Bagels:1; Challah:1; Gefilte fish:1; Latkes|Latke:1; Matzah ball soup|Kneidlach|Matzo balls|Chicken soup:1; Hamantaschen:2; Cholent|Chamin|Hamin|Tscholent:2; Kugel:2; Hummus:2; Falafel:2; Shakshuka:2; Babka:3; Rugelach:3; Knish|Knishes:3; Blintzes|Blintz:3; Kreplach:3; Lox|Smoked salmon:3; Brisket:3; Schnitzel:3; Chopped liver:3; Pastrami:3; Salt beef|Corned beef:3; Sufganiyot|Doughnuts:3; Charoset:3; Tzimmes|Tsimmes:4; Kishke|Stuffed derma:4; Bourekas|Burekas|Borekas:4; Sabich:4; Herring|Chopped herring|Schmaltz herring:4; Lokshen kugel|Lukshen kugel:4; Fried fish|Pescado frito|Fish and chips:4; Jachnun:5; Malawach:5; Kubbeh|Kibbeh|Kubba:5; Matbucha:5; Kichel:5; Mandelbrot|Mandel bread:5; Kasha varnishkes|Kasha:5; Bialy:5; Schmaltz:5; Chraime|Hraime:6; Dafina|Adafina:6; Mufleta:6; Teiglach:6; Gribenes:6; Huevos haminados|Haminados:6; Bimuelos|Bunuelos:6; Petcha|Ptcha|Calves foot jelly:6; Eingemachts:6; Pletzel:6; Maamoul:6; Tebit|Tbit:6; Sambusak:6; Pkaila:6"},
-{q:"Name a prophet or prophetess in Tanach",
+old15:{q:"Name a prophet or prophetess in Tanach",
  a:"Moshe|Moses:1; Eliyahu|Elijah:1; Yonah|Jonah:2; Yeshayahu|Isaiah:2; Yirmiyahu|Jeremiah:2; Shmuel|Samuel:2; Elisha:3; Natan|Nathan:3; Devorah|Deborah:3; Miriam:3; Yechezkel|Ezekiel:3; Aharon|Aaron:3; Avraham|Abraham:3; Chana|Hannah|Channah:4; Huldah:4; Esther:4; Sarah:4; Hoshea|Hosea:4; Amos:4; Yehoshua|Joshua:4; Yitzchak|Isaac:4; Yaakov|Jacob:4; Yoel|Joel:5; Ovadiah|Obadiah:5; Michah|Micah:5; Nachum|Nahum:5; Chavakuk|Habakkuk:5; Tzefaniah|Zephaniah:5; Chaggai|Haggai:5; Zechariah|Zecharya:5; Malachi:5; Bilaam|Balaam:5; Avigail|Abigail:5; Rivka|Rebecca:5; Rachel:5; Leah:5; Pinchas|Phinehas:5; Mordechai:5; Gad:6; Achiyah|Ahijah:6; Michayhu|Micaiah:6; Eldad:6; Medad:6; Iddo:6; Shemaya|Shemaiah:6; Uriyahu|Uriah:6; Baruch ben Neriah|Baruch:6; Oded:6; Azariah:6; Elkanah:6"},
-{q:"Name a famous rabbi or sage born before 1500",
+old16:{q:"Name a famous rabbi or sage born before 1500",
  a:"Hillel:1; Rabbi Akiva|Akiva|Akiba:1; Rambam|Maimonides|Moshe ben Maimon:1; Rashi:1; Shammai:2; Ramban|Nachmanides:2; Rabbi Shimon bar Yochai|Rashbi|Shimon bar Yochai:2; Rabbi Yehuda Hanasi|Rebbi|Judah the Prince:3; Rabbi Meir:3; Rabbi Yochanan ben Zakkai|Yochanan ben Zakai:3; Ibn Ezra|Avraham ibn Ezra:3; Rabbi Yosef Karo|Joseph Karo|Yosef Caro|Beit Yosef:3; Rabbi Eliezer:4; Rabban Gamliel|Gamliel|Gamaliel:4; Abaye:4; Rava:4; Rav Ashi:4; Rabbeinu Tam:4; Saadia Gaon|Rav Saadia|Saadia:4; Rabbeinu Gershom:4; Yehuda Halevi|Judah Halevi:4; Abarbanel|Abravanel:4; Choni Hamaagel|Honi the circle drawer|Choni:4; Ezra the scribe|Ezra Hasofer:4; Rav:5; Shmuel:5; Ravina:5; Rif|Alfasi:5; Rosh|Rabbeinu Asher:5; Rashba:5; Rabbi Chanina ben Dosa:5; Nachum Ish Gamzu:5; Rabbi Tarfon:5; Rabbi Yishmael:5; Rabbi Elazar ben Azariah:5; Rabbi Yehoshua:5; Bruriah|Beruriah:5; Reish Lakish|Resh Lakish:5; Onkelos:5; Radak|Kimchi:5; Ibn Gabirol|Solomon ibn Gabirol:5; Baal Haturim|Yaakov ben Asher|Tur:5; Rashbam:5; Bartenura|Ovadia of Bartenura:5; Shimon Hatzaddik:5; Ritva:6; Ran:6; Ben Zoma:6; Ben Azzai:6; Elisha ben Avuyah|Acher:6; Rabbi Chiya:6; Rabbi Zeira:6; Rabbeinu Bachya:6; Rabbeinu Yonah:6; Ralbag|Gersonides:6; Shmuel Hanagid:6; Crescas|Chasdai Crescas:6; Rabbi Yehuda Hechasid:6; Rokeach:6; Maharil:6; Meiri:6; Antigonus:6; Shemaya:6; Avtalyon:6; Pinchas ben Yair:6; Hai Gaon:6; Sherira Gaon:6; Amram Gaon:6"},
-{q:"Name a parasha (weekly Torah portion)",
+old17:{q:"Name a parasha (weekly Torah portion)",
  a:"Bereishit|Bereshit|Bereishis:1; Noach|Noah:1; Lech Lecha:2; Miketz|Mikeitz:2; Shemot|Shemos:2; Vayera|Vayeira:3; Chayei Sarah|Chaye Sarah:3; Toldot|Toldos:3; Vayetze|Vayeitzei:3; Vayishlach:3; Vayeshev|Vayeishev:3; Vayigash:3; Vayechi:3; Bo:3; Beshalach:3; Yitro|Yisro:3; Vayikra:3; Mishpatim:4; Vaera|Vaeira:4; Terumah:4; Tetzaveh:4; Ki Tisa|Ki Sisa:4; Tzav:4; Shemini:4; Bamidbar:4; Shelach|Shlach:4; Korach:4; Balak:4; Pinchas:4; Devarim:4; Vaetchanan|Vaeschanan:4; Vayakhel:5; Pekudei:5; Tazria:5; Metzora:5; Acharei Mot|Acharei Mos:5; Kedoshim:5; Emor:5; Behar:5; Bechukotai|Bechukosai:5; Naso:5; Behaalotecha|Behaaloscha:5; Chukat|Chukas:5; Matot|Matos:5; Masei:5; Eikev|Ekev:5; Reeh:5; Shoftim:5; Ki Teitzei|Ki Seitzei|Ki Tetze:5; Ki Tavo|Ki Savo:5; Nitzavim:5; Haazinu:5; Vayelech|Vayeilech:6; Vezot Haberacha|Vezos Habracha:6"},
-{q:"Name something in the Mishkan (Tabernacle)",
+old18:{q:"Name something in the Mishkan (Tabernacle)",
  a:"Aron|Ark|Aron Hakodesh:1; Menorah:1; Mizbeach|Altar:1; Shulchan|Table:2; Keruvim|Cherubim|Keruv|Cherub:2; Luchot|Tablets|Two tablets:2; Mizbach Haketoret|Incense altar|Golden altar:3; Parochet|Curtain|Veil:3; Lechem Hapanim|Showbread|Shewbread:3; Ketoret|Incense:3; Kodesh Hakodashim|Holy of Holies:3; Kaporet|Ark cover|Mercy seat:4; Kiyor|Laver|Basin:4; Choshen|Breastplate:4; Ephod|Eifod:4; Kohen Gadol|High priest:4; Shemen|Oil|Olive oil:4; Kerashim|Beams|Planks|Boards:5; Adanim|Sockets:5; Yeriot|Tapestries:5; Urim Vetumim|Urim and Thummim:5; Bigdei Kehunah|Priestly garments:5; Mateh Aharon|Aarons staff|Aarons rod:5; Chatzer|Courtyard:5; Ammudim|Pillars:5; Sefer Torah:5; Tachash|Tachash skins:6; Tzitz|Headplate:6; Bariach|Middle bar|Bar:6; Tzintzenet|Jar of manna|Manna jar:6; Kelaim|Hangings:6; Masach|Screen:6; Yetedot|Pegs:6"},
-
-/* ---------- THE DEEP ---------- */
-{q:"Name a Jewish Nobel Prize winner", sur:true,
+old19:{q:"Name a Jewish Nobel Prize winner", sur:true,
  a:"Albert Einstein:1; Elie Wiesel:2; Bob Dylan:2; Richard Feynman:2; Yitzhak Rabin|Yitzchak Rabin:2; Shimon Peres:2; Menachem Begin:3; Henry Kissinger:3; Saul Bellow:4; Isaac Bashevis Singer:4; Shai Agnon|SY Agnon|Shmuel Yosef Agnon:4; Milton Friedman:4; Daniel Kahneman:4; Boris Pasternak:5; Harold Pinter:5; Nadine Gordimer:5; Robert Aumann|Yisrael Aumann:5; Ada Yonath:5; Dan Shechtman:5; Paul Ehrlich:5; Max Born:5; Paul Samuelson:5; Joseph Stiglitz:5; Paul Krugman:5; Murray Gell-Mann|Gell Mann:5; Steven Weinberg:5; Louise Gluck:5; Nelly Sachs:6; Imre Kertesz:6; Joseph Brodsky:6; Avram Hershko:6; Aaron Ciechanover:6; Rita Levi-Montalcini|Montalcini:6; Ernst Chain:6; Arno Penzias:6; Leon Lederman:6; Rene Cassin:6; Otto Loewi:6; Fritz Haber:6; Lev Landau:6; Ilya Frank:6; Robert Hofstadter:6; Rainer Weiss:6; Barry Barish:6; Selman Waksman:6"},
-{q:"Name a person from the Pesach, Purim or Chanukah story",
+old20:{q:"Name a person from the Pesach, Purim or Chanukah story",
  a:"Moshe|Moses:1; Pharaoh|Paroh:1; Mordechai|Mordecai:1; Esther:1; Haman:1; Yehuda Hamaccabi|Judah Maccabee|Judah the Maccabee|Yehuda Maccabee:1; Aharon|Aaron:2; Miriam:2; Achashverosh|Ahasuerus|Achashveirosh:2; Vashti:2; Matityahu|Mattathias|Mattityahu:2; Antiochus:2; Zeresh:3; Eliyahu|Elijah:3; Yocheved|Jochebed:4; Batya|Bithiah|Pharaohs daughter:4; Nachshon:4; Yitro|Jethro:4; Tzipora|Zipporah:4; Yehudit|Judith:4; Elazar|Eleazar:4; Yonatan|Jonathan:4; Shimon|Simon:4; Shifra|Shiphrah:5; Puah:5; Amram:5; Bigtan|Bigthan:5; Teresh:5; Charvonah|Harbona|Charvona:5; Chana and her seven sons|Chana|Hannah:5; Yochanan|John:5; Gershom:5; Hatach:6; Hegai:6; Parshandata:6; Nicanor:6; Memuchan:6; Eliezer:6"},
-{q:"Name a Jewish language or dialect",
+old21:{q:"Name a Jewish language or dialect",
  a:"Hebrew|Ivrit:1; Yiddish:1; Ladino|Judeo-Spanish|Judezmo|Judaeo-Spanish:2; Aramaic:2; Judeo-Arabic:3; Yeshivish:4; Haketia|Hakitia|Haketiya:5; Judeo-Persian:5; Bukhori|Judeo-Tajik|Bukharian:5; Judeo-Italian:5; Juhuri|Judeo-Tat:6; Yevanic|Judeo-Greek:6; Judeo-Malayalam:6; Judeo-Georgian:6; Judeo-Berber:6; Shuadit|Judeo-Provencal:6; Lishana Deni|Lishanid Noshan|Judeo-Aramaic:6; Krymchak:6; Karaim:6; Judeo-Portuguese:6; Knaanic|Judeo-Czech:6; Zarphatic|Judeo-French:6; Judeo-Yemenite:6"},
-{q:"Name one of the 39 melachot (forbidden labours of Shabbat)",
+old22:{q:"Name one of the 39 melachot (forbidden labours of Shabbat)",
  a:"Mavir|Burning|Lighting a fire|Kindling|Lighting:1; Bishul|Cooking|Ofeh|Baking:1; Kotev|Writing:2; Mechabeh|Extinguishing:2; Boneh|Building:2; Hotzaah|Carrying|Transferring:2; Choresh|Ploughing|Plowing:3; Zorea|Sowing|Planting:3; Kotzer|Reaping|Harvesting:3; Borer|Selecting|Sorting:3; Tofer|Sewing:3; Korea|Tearing:3; Dash|Threshing:4; Tochen|Grinding:4; Lash|Kneading:4; Melaben|Whitening|Bleaching|Laundering|Washing clothes:4; Kosher|Tying a knot|Tying:4; Tzad|Trapping|Hunting:4; Shochet|Slaughtering:4; Mochek|Erasing:4; Soter|Demolishing|Destroying:4; Meamer|Gathering|Sheaving:5; Zoreh|Winnowing:5; Merakked|Sifting:5; Gozez|Shearing:5; Menapetz|Combing:5; Tzovea|Dyeing:5; Toveh|Spinning:5; Oreg|Weaving:5; Matir|Untying:5; Mafshit|Skinning:5; Meabed|Tanning:5; Memachek|Smoothing|Scraping:5; Mechatech|Cutting:5; Makeh Bepatish|Final blow|Finishing:5; Meisach|Warping:6; Oseh Shtei Batei Nirin|Making two loops:6; Potzea|Separating threads|Unravelling:6; Mesartet|Marking lines|Scoring:6"},
-{q:"Name a tractate (masechet) of the Mishnah or Talmud",
+old23:{q:"Name a tractate (masechet) of the Mishnah or Talmud",
  a:"Avot|Pirkei Avot|Ethics of the Fathers|Pirkei Avos:1; Berachot|Brachot|Berachos:1; Shabbat|Shabbos:1; Pesachim:2; Megillah:2; Bava Kamma|Bava Kama:2; Bava Metzia:2; Sanhedrin:2; Yoma:3; Sukkah:3; Rosh Hashanah:3; Ketubot|Kesubos:3; Bava Batra|Bava Basra:3; Beitzah:4; Taanit|Taanis:4; Eruvin:4; Gittin:4; Kiddushin:4; Chullin:4; Moed Katan:5; Chagigah:5; Shekalim:5; Yevamot|Yevamos:5; Nedarim:5; Nazir:5; Sotah:5; Makkot|Makkos:5; Shevuot|Shevuos:5; Avodah Zarah:5; Zevachim:5; Menachot|Menachos:5; Niddah:5; Peah:5; Challah:5; Eduyot:6; Horayot:6; Bechorot:6; Arachin:6; Temurah:6; Keritot:6; Meilah:6; Tamid:6; Middot:6; Kinnim:6; Kelim:6; Ohalot:6; Negaim:6; Parah:6; Tahorot:6; Mikvaot:6; Machshirin:6; Zavim:6; Tevul Yom:6; Yadayim:6; Uktzin:6; Demai:6; Kilayim:6; Sheviit:6; Terumot:6; Maaserot:6; Maaser Sheni:6; Orlah:6; Bikkurim:6"},
-{q:"Name a famous Jewish figure born after 1500",
+old24:{q:"Name a famous Jewish figure born after 1500",
  a:"Theodor Herzl|Herzl:1; David Ben-Gurion|Ben Gurion:1; Golda Meir|Golda:1; Baal Shem Tov|Besht:2; Vilna Gaon|Gra:2; Lubavitcher Rebbe|Rebbe|Menachem Mendel Schneerson|Schneerson:2; Anne Frank:2; Jonathan Sacks|Lord Sacks|Sacks:2; Arizal|Ari|Yitzchak Luria|Isaac Luria:3; Rema|Moshe Isserles:3; Maharal|Maharal of Prague:3; Chafetz Chaim|Chofetz Chaim:3; Rav Kook|Rabbi Kook|Kook:3; Ovadia Yosef:3; Moses Montefiore|Montefiore:3; Nachman of Breslov|Rebbe Nachman:3; Chaim Weizmann|Weizmann:3; Menachem Begin|Begin:3; Eliezer Ben-Yehuda|Ben Yehuda:3; Menasseh ben Israel:4; Samson Raphael Hirsch|Rav Hirsch:4; Baba Sali:4; Ramchal|Moshe Chaim Luzzatto|Luzzatto:4; Ben Ish Chai|Yosef Chaim:4; Spinoza|Baruch Spinoza:4; Moses Mendelssohn|Mendelssohn:4; Alter Rebbe|Shneur Zalman|Baal Hatanya:4; Chatam Sofer|Chasam Sofer:4; Akiva Eiger:4; Moshe Feinstein|Rav Moshe:4; Soloveitchik|The Rav:4; Zev Jabotinsky|Jabotinsky:4; Hannah Szenes|Hannah Senesh|Szenes:4; Shlomo Carlebach|Carlebach:4; Chazon Ish:4; Chaim Kanievsky:4; Rothschild|Nathan Rothschild:4; Chida|Chaim Yosef David Azulai:5; Or Hachaim|Chaim ibn Attar:5; Shabbetai Tzvi|Sabbatai Zevi:5; Aryeh Kaplan:5; Elchanan Wasserman:5; Rav Shach|Shach:5; Elyashiv:5; Yoel Teitelbaum|Satmar Rebbe:5; Israel Salanter|Yisrael Salanter:5; Dona Gracia|Gracia Nasi|Gracia Mendes:5; Don Yosef Nasi|Joseph Nasi:6; Gluckel of Hameln|Gluckel:6; Moses Gaster|Haham Gaster:6; David Nieto|Haham Nieto:6; Solomon Gaon|Haham Gaon:6; Steipler:6"},
-
-/* ---------- THE ABYSS ---------- */
-{q:"Name a judge or leader from the book of Shoftim (Judges) or just before the kings",
+old25:{q:"Name a judge or leader from the book of Shoftim (Judges) or just before the kings",
  a:"Gideon|Gidon:1; Shimshon|Samson:1; Devorah|Deborah:1; Shmuel|Samuel:2; Yehoshua|Joshua:2; Ehud:3; Otniel|Othniel:3; Yiftach|Jephthah:3; Barak:3; Eli:3; Shamgar:4; Yael|Jael:4; Tola:5; Yair|Jair:5; Avimelech|Abimelech:5; Ivtzan|Ibzan:6; Elon:6; Avdon|Abdon:6"},
-{q:"Name a city famous for its yeshivot or Jewish learning (any era)",
+old26:{q:"Name a city famous for its yeshivot or Jewish learning (any era)",
  a:"Jerusalem|Yerushalayim:1; Vilna|Vilnius:1; Lakewood:2; Bnei Brak:2; Tzfat|Safed:2; Volozhin:3; Ponevezh|Panevezys:3; Mir:3; Yavneh|Yavne:3; Prague:3; Gateshead:3; Manchester:3; Slabodka:4; Telz|Telshe|Telshi:4; Sura:4; Pumbedita:4; Cordoba|Cordova:4; Toledo:4; Krakow|Cracow:4; Lublin:4; Baghdad:4; Amsterdam:4; Brisk|Brest:4; Lubavitch:4; Tiberias:4; Hebron|Chevron:4; Nehardea:5; Troyes:5; Fez|Fes:5; Kairouan:5; Mainz|Mayence:5; Worms:5; Speyer:5; Pressburg|Bratislava:5; Frankfurt:5; Djerba:5; Salonika|Thessaloniki:5; Lomza:5; Radin:5; Kelm:5; Novardok|Novogrudok:5; Gerona|Girona:5; Barcelona:5; Tzippori|Sepphoris:5; Kovno|Kaunas:5; Grodno:5; Pinsk:5; Berlin:5; Livorno|Leghorn:6; Narbonne:6; Lunel:6; Usha:6; Lod|Lydda:6; Lizhensk|Lyzhansk:6"},
-{q:"Name an English word that comes from Hebrew",
+old27:{q:"Name an English word that comes from Hebrew",
  a:"Amen:1; Hallelujah|Alleluia:1; Kosher:1; Shalom:1; Sabbath:2; Rabbi:2; Torah:2; Menorah:2; Mazel tov|Mazal tov:2; Bar mitzvah|Bat mitzvah:2; Messiah:3; Kibbutz:3; Chutzpah|Chutzpa:3; Kabbalah|Cabbala|Cabala:3; Shekel:3; Satan:4; Cherub|Cherubim:4; Seraph|Seraphim:4; Manna:4; Hosanna:4; Golem:4; Maven:4; Eden:4; Tikkun olam:4; Jubilee:5; Behemoth:5; Leviathan:5; Shibboleth:5; Sabbatical:5; Sabra:5; Sapphire:6; Cider:6; Myrrh:6; Camel:6; Sack:6; Hyssop:6; Alphabet:6"},
-{q:"Name a classic Jewish book (not a book of Tanach)",
+old28:{q:"Name a classic Jewish book (not a book of Tanach)",
  a:"Mishneh Torah|Yad Hachazakah|Mishna Torah:1; Shulchan Aruch:1; Talmud|Gemara|Mishnah:1; Haggadah:2; Mishnah Berurah:2; Moreh Nevuchim|Guide for the Perplexed:2; Tanya:2; Zohar:2; Kitzur Shulchan Aruch:2; Kuzari:3; Mesillat Yesharim|Path of the Just|Mesilas Yesharim:3; Chovot Halevavot|Duties of the Heart|Chovos Halevavos:3; Midrash Rabbah|Midrash Rabba:3; Ein Yaakov:4; Ben Ish Chai:4; Shemirat Halashon|Shmiras Halashon:4; Sefer Hachinuch:4; Orchot Tzaddikim:4; Shaarei Teshuvah:4; Arba Turim|Tur:4; Yalkut Yosef:4; Ohr Hachaim|Or Hachaim:4; Kli Yakar:4; Nefesh Hachaim:5; Sefer Yetzirah:5; Derech Hashem:5; Likutei Moharan:5; Kedushat Levi:5; Noam Elimelech:5; Sfat Emet|Sefat Emes:5; Netivot Olam:5; Gur Aryeh:5; Pele Yoetz:5; Meam Loez|Me'am Lo'ez:5; Sefer Hamitzvot:5; Chayei Adam:5; Aruch Hashulchan:5; Kaf Hachaim:5; Igrot Moshe:5; Michtav MeEliyahu:5; Sforno:5; Midrash Tanchuma:5; Sifrei:5; Mechilta:5; Yalkut Shimoni:5; Pirkei deRabbi Eliezer:5; Mei Hashiloach:6; Tiferet Yisrael:6; Shaarei Kedusha:6; Etz Chaim:6; Pachad Yitzchak:6"},
-{q:"Name an animal mentioned in Tanach",
+old29:{q:"Name an animal mentioned in Tanach",
  a:"Snake|Serpent|Nachash:1; Lion|Aryeh:1; Donkey|Ass|Chamor:1; Sheep|Lamb:1; Ox|Cow|Bull|Calf|Cattle:1; Ram|Ayil:2; Camel|Camels:2; Dove|Yonah:2; Raven|Orev:2; Frog|Frogs:2; Locust|Locusts:2; Fish|Big fish|Whale:2; Goat|Goats:2; Horse|Horses:3; Bear|Bears:3; Eagle|Nesher:3; Wolf:3; Quail|Slav:3; Dog|Dogs:3; Leopard:4; Fox|Foxes|Jackal:4; Deer|Hart|Gazelle|Ayal:4; Lice|Gnat|Gnats:4; Bee|Bees:4; Ant|Ants:4; Pig|Swine|Chazir:4; Hornet:5; Mouse:5; Hare|Arnevet:5; Hyrax|Shafan|Rock badger|Coney:5; Stork|Chasidah:5; Ostrich:5; Owl:5; Bat:5; Vulture:5; Hawk:5; Peacock|Peacocks:5; Ape|Apes|Monkey|Monkeys:5; Scorpion:5; Leviathan:5; Behemoth:5; Viper|Adder:5; Sparrow|Tzippor:5; Hoopoe|Duchifat:6; Reem|Unicorn|Wild ox:6; Tachash:6; Flea:6; Moth:6; Worm:6; Chameleon:6; Lizard:6; Gecko:6; Partridge:6"},
-{q:"Name a Jewish community or ethnic group",
- a:"Ashkenazi|Ashkenazim|Ashkenazic:1; Sephardi|Sephardim|Sephardic:1; Mizrachi|Mizrahi|Mizrachim:2; Yemenite|Teimani|Teimanim:2; Ethiopian|Beta Israel:2; Persian|Iranian:3; Moroccan:3; Iraqi|Bavli:3; Chassidic|Hasidic|Chassidim:3; Bukharian|Bukharan:4; Syrian|Halabi|Shami:4; Tunisian:4; Turkish:4; Western Sephardi|Spanish and Portuguese|S&P|Portuguese:4; Litvish|Litvak|Litvaks:4; Yekke|Yekkes|German:4; Polish:4; Russian:4; Georgian:5; Mountain Jews|Juhuro:5; Bene Israel:5; Cochin Jews|Cochini:5; Baghdadi:5; Romaniote:5; Italkim|Italian:5; Karaites|Karaite:5; Kurdish:5; Libyan:5; Djerban:5; Algerian:5; Egyptian:5; Hungarian:5; Anusim|Conversos|Marranos|Crypto-Jews:5; Kaifeng Jews|Kaifeng:6; Bnei Menashe:6; Lemba:6; Chuetas|Xuetes:6; Abayudaya:6; Afghan:6; Krymchaks|Krymchak:6"}
+old30:{q:"Name a Jewish community or ethnic group",
+ a:"Ashkenazi|Ashkenazim|Ashkenazic:1; Sephardi|Sephardim|Sephardic:1; Mizrachi|Mizrahi|Mizrachim:2; Yemenite|Teimani|Teimanim:2; Ethiopian|Beta Israel:2; Persian|Iranian:3; Moroccan:3; Iraqi|Bavli:3; Chassidic|Hasidic|Chassidim:3; Bukharian|Bukharan:4; Syrian|Halabi|Shami:4; Tunisian:4; Turkish:4; Western Sephardi|Spanish and Portuguese|S&P|Portuguese:4; Litvish|Litvak|Litvaks:4; Yekke|Yekkes|German:4; Polish:4; Russian:4; Georgian:5; Mountain Jews|Juhuro:5; Bene Israel:5; Cochin Jews|Cochini:5; Baghdadi:5; Romaniote:5; Italkim|Italian:5; Karaites|Karaite:5; Kurdish:5; Libyan:5; Djerban:5; Algerian:5; Egyptian:5; Hungarian:5; Anusim|Conversos|Marranos|Crypto-Jews:5; Kaifeng Jews|Kaifeng:6; Bnei Menashe:6; Lemba:6; Chuetas|Xuetes:6; Abayudaya:6; Afghan:6; Krymchaks|Krymchak:6"},
+creation:{q:"Name something Hashem created in the six days of creation",
+ a:"Light|Or:1; Sun|Shemesh:1; Moon|Yareach:1; Animals:1; Adam|Man|Humans|People:1; Stars|Kochavim:2; Sky|Heaven|Heavens|Rakia|Shamayim:2; Sea|Seas|Water|Oceans|Yamim:2; Land|Earth|Dry land|Eretz:2; Plants|Vegetation:2; Trees:2; Fish:2; Birds:2; Chava|Eve|Woman:3; Grass|Deshe:3; Fruit:3; Day and night|Day|Night:3; Cattle|Livestock|Behemah:4; Creeping things|Insects|Bugs|Remes:4; Taninim|Sea monsters|Great sea creatures|Whales:5; Menucha|Rest|Shabbat:6"},
+shabbat:{q:"Name something connected with Shabbat",
+ a:"Candles|Shabbat candles:1; Challah:1; Kiddush:1; Wine:1; Havdalah:2; Cholent:2; Shalom Aleichem:2; Shul|Synagogue:2; Rest|Menucha:2; Parasha|Torah reading:2; Kiddush cup:2; Lecha Dodi:3; Zemirot|Zmiros:3; Eruv:3; Eishet Chayil|Eshet Chayil:3; Lechem mishneh|Two challot|Two challahs:3; Seudah shlishit|Shalosh seudos|Third meal:3; Kabbalat Shabbat:3; Gefilte fish|Fish:3; Chicken soup:3; Kugel:3; Shabbat clock|Shabbos clock|Timer:4; Blech|Plata|Hot plate:4; Melaveh malka:4; Muktzeh|Muktza:4; Melachot|39 melachot:4; Bencher|Benchers:4; Drasha|Sermon:4; Oneg Shabbat:4; Neshama yeteira|Extra soul:5; Shabbos goy|Shabbat goy:5"},
+landmarks:{q:"Name a place to visit in Israel",
+ a:"Kotel|Western Wall|Wailing Wall:1; Masada:1; Dead Sea|Yam Hamelach:1; Old City|Old City of Jerusalem:1; Yad Vashem:2; Knesset:2; Kinneret|Sea of Galilee:2; Machane Yehuda|Shuk|Shuk Machane Yehuda:2; Ein Gedi:2; Bahai Gardens:2; Mearat Hamachpela|Cave of the Patriarchs|Machpela:2; Kever Rachel|Rachels Tomb:2; Temple Mount|Har Habayit:2; Tower of David|Migdal David:3; Mount Hermon|Hermon:3; Caesarea:3; Rosh Hanikra:3; Meron:3; Mitzpe Ramon|Ramon Crater|Makhtesh Ramon:3; City of David|Ir David:3; Kotel Tunnels|Western Wall Tunnels:3; Mount of Olives|Har Hazeitim:3; Israel Museum:3; Old Jaffa|Jaffa Port|Jaffa:3; Carmel Market|Shuk Hacarmel:3; Ben Yehuda Street:3; Mount Herzl|Har Herzl:3; Akko|Acre:4; Timna|Timna Park:4; Coral Beach|Dolphin Reef:4; Banias:4; Hula Valley|Hula:4; Beit Shean:4; Tel Dan:4; Qumran|Kumran:4; Rothschild Boulevard:4; Sarona:4; Kever David|King Davids Tomb:4; Hezekiahs Tunnel|Chizkiyahu Tunnel:4; Zippori|Tzippori:5; Nimrod Fortress:5; Gamla:5; Herodion:5; Beit Guvrin:5; Ein Bokek:5; Red Canyon:5; Ammunition Hill|Givat Hatachmoshet:5; Latrun:5; Tel Shiloh|Shiloh:5"},
+chanukah:{q:"Name something connected with Chanukah",
+ a:"Menorah|Chanukiah|Hanukkiah:1; Dreidel|Sevivon:1; Latkes:1; Doughnuts|Sufganiyot|Sufganiyah:1; Oil|Olive oil:1; Candles:1; Gelt|Chanukah gelt|Money:2; Shamash:2; Maccabees|Maccabim:2; Beit Hamikdash|Temple:2; Greeks|Yevanim:2; Maoz Tzur:3; Antiochus:3; Mattityahu|Mattathias:3; Jar of oil|Pach shemen|Cruse of oil:3; Eight days|Eight nights:3; Nes gadol haya sham|A great miracle happened there|Great miracle:3; Presents|Gifts:3; Yehuda Hamaccabi|Judah Maccabee:2; Al Hanissim:4; Hallel:4; Modiin:4; Cheese|Dairy:5; Yehudit|Judith:5; Elephant|Elazar:5; Misyavnim|Hellenists:5; Hanerot Halalu:5; Window|Windowsill|Pirsumei nisa:5; Bimuelos:6; Zot Chanukah:6"},
+noach:{q:"Name something from the story of Noach",
+ a:"Ark|Teivah|Tevah:1; Flood|Mabul:1; Rainbow|Keshet:1; Dove|Yonah:1; Animals|Two by two:1; Raven|Orev:2; Forty days|40 days|Forty days and nights:2; Olive leaf|Olive branch:2; Rain|Geshem:2; Shem:2; Cham|Ham:2; Yefet|Japheth:2; Mount Ararat|Ararat:2; Gopher wood|Atzei gofer:3; Pitch|Kofer|Tar:3; Vineyard|Wine|Drunk:3; Altar|Korban|Sacrifice:3; Tzohar|Window|Shining stone:4; Seven pairs|Sevens:4; 120 years:4; Naamah|Noachs wife:4; Noahide laws|Seven mitzvot:4; Lemech|Lamech:4; Metushelach|Methuselah:4; Dor hamabul|Generation of the flood:4; Chamas|Violence|Corruption:4; Canaan|Cursing Canaan|Kenaan:4; Og:5; Reem|Unicorn:5"},
+numbers:{q:"Name a number in Hebrew",
+ a:"Echad|Achat:1; Shtayim|Shnayim:2; Shalosh|Shlosha:2; Arba|Arbaa:2; Chamesh|Chamisha:2; Shesh|Shisha:3; Sheva|Shiva:3; Shmone|Shmona|Shmoneh:3; Tesha|Tisha:3; Eser|Asara:3; Esrim:4; Meah|Mea:4; Elef:4; Efes:4; Shloshim:5; Arbaim:5; Chamishim:5; Shishim:5; Shivim:5; Shmonim:5; Tishim:5; Achat esre|Echad asar:5; Matayim:5; Milyon:5; Alpayim:6; Ribo|Ribbo|Revava:6"},
+greetings:{q:"Name a Jewish greeting or everyday phrase",
+ a:"Shalom:1; Mazal tov|Mazel tov:1; Shabbat shalom:1; Chag sameach:1; Shana tova:1; Lechaim|Le chaim:1; Gut Shabbos:2; Baruch Hashem|BH:2; Im yirtzeh Hashem|Iyh|Im yirtze hashem:2; Shavua tov:2; Toda|Toda raba|Todah rabbah:2; Boker tov:2; Gut yontif|Gut yom tov:3; Gmar chatima tova|Gmar tov:3; Ad meah veesrim|Until 120:3; Kol hakavod:3; Laila tov|Lila tov:3; Erev tov:3; Refuah shleimah|Refua shelema:3; Yasher koach|Yishar koach|Chazak:3; Tzom kal|Easy fast:3; Lehitraot:3; Bevakasha:3; Beezrat Hashem|Bezrat hashem:3; Hamakom yenachem:4; Besha'ah tovah|Beshaa tova:4; Moadim lesimcha:4; Chag kasher vesameach:4; Kol tuv:4; Tizku lemitzvot:4; Nu:4; Sababa:4; Tizkeh leshanim rabbot|Tizke leshanim:5"},
+avraham:{q:"Name something from the story of Avraham",
+ a:"Sarah:1; Yitzchak|Isaac:1; Yishmael|Ishmael:1; Hagar:1; Lot:1; Akeidah|Binding of Isaac|Akeida:1; Three angels|Angels|Guests|Hospitality:1; Sodom|Sedom:1; Idols|Smashing idols|Terachs idols:1; Ur Kasdim|Ur:1; Lech Lecha|Go forth:1; Ram:2; Mount Moriah|Moriah:2; Brit Milah|Circumcision:2; Count the stars|Stars:2; Eliezer:2; Cave of Machpelah|Machpelah:2; Lots wife|Pillar of salt:2; Egypt|Pharaoh:2; Ten tests|Nisyonot:3; Avimelech:3; Malki-tzedek|Melchizedek:3; War of the kings|Four kings:3; Nimrod|Fiery furnace|Furnace:3; Wells|Beer Sheva:3; Tent|Four doors:3; Laughter|Laughed:3; Charan|Haran:3; Avram to Avraham|Name change:3; Finding a wife for Yitzchak|Rivka:3; 100 years|Hundred:3; Keturah:4; Brit bein habetarim|Covenant between the parts:4; Efron|400 shekels:4; Eshel|Tamarisk:4; Magen Avraham|Shield:4"},
+purim:{q:"Name something connected with Purim",
+ a:"Megillah|Megillat:1; Hamantaschen|Oznei Haman:1; Grager|Gragger|Rattle|Raashan:1; Costumes|Dressing up|Fancy dress:1; Mishloach manot|Shalach manos:1; Esther:1; Mordechai:1; Haman:1; Matanot laevyonim|Gifts to the poor:2; Seudah|Purim feast|Purim seudah:2; Shushan:2; Achashverosh|Ahasuerus:2; Wine|Drinking|Ad delo yada:3; Taanit Esther|Fast of Esther:3; Purim spiel|Purim shpiel:3; Pur|Lots:3; Vashti:3; Gallows|Tree:4; Horse|Royal horse:4; Shushan Purim:4; Al Hanissim:4; Zeresh:4; Machatzit hashekel|Half shekel:5; Royal robes|Crown:5; Kreplach:5; Shoshanat Yaakov:5; Ten sons of Haman|Hamans sons:5"},
+colours:{q:"Name a colour in Hebrew",
+ a:"Adom:1; Kachol:1; Lavan:2; Shachor:2; Yarok:2; Tzahov:2; Katom:3; Sagol:3; Varod:3; Techelet|Tchelet:3; Chum:4; Afor:4; Zahav:4; Kesef:4; Argaman:5; Shani|Tolaat shani:5; Turkiz:6; Bordo:6; Bez:6"},
+yiddish:{q:"Name a Yiddish word used in English",
+ a:"Schmooze|Shmooze:1; Chutzpah:1; Kvetch:1; Klutz:1; Schlep|Shlep:1; Mensch:1; Oy vey|Oy:1; Schmaltz:2; Nosh:2; Spiel|Shpiel:2; Shtick|Schtick:2; Yenta|Yente:2; Bubbe|Bubby|Booba:2; Glitch:3; Tush|Tushie:3; Maven:3; Kibitz:3; Nebbish|Nebbich:3; Zayde|Zaidy|Zeidy:3; Kvell:3; Shmatte|Schmatta:3; Tchotchke:3; Shtetl:3; Meshuga|Meshugge|Meshugana:3; Bupkis|Bubkes:3; Gelt:3; Knish:3; Schlemiel:4; Schlimazel:4; Plotz:4; Mishegas|Meshugas:4; Schnozz|Schnoz:4; Dreck:4; Ganef|Gonif:4; Haimish|Heimish:4; Kishkes|Kishke:4; Shnorrer|Schnorrer:4; Lox:4; Shmendrick:6"},
+yosef:{q:"Name something from the story of Yosef",
+ a:"Coat|Coat of many colours|Ketonet passim:1; Dreams:1; Pit|Bor:1; Brothers:1; Pharaoh:1; Egypt:1; Prison|Jail:2; Potifar|Potiphar:2; Butler|Cupbearer|Baker:2; Famine|Seven years:2; Cows|Fat cows|Thin cows:2; Sheaves|Ears of corn|Grain:2; Goblet|Cup|Silver cup:2; Binyamin|Benjamin:2; Menashe|Ephraim:2; Ishmaelites|Midianites|Merchants|Caravan:3; Silver|Twenty pieces of silver:3; Viceroy|Second to the king|Prime minister:3; Osnat|Asenath:3; Goshen:3; Spices:3; Sun moon and stars|Eleven stars:3; Reuven|Yehuda:3; Shimon:3; Potiphars wife|Mrs Potiphar:3; Chariot:4; Tzafnat Paneach:4; Signet ring|Ring:4; Dotan|Dothan:4; Shechem:4; Wagons|Agalot:5; Beard:5; Seventeen|17:5; 110 years:5; Yosefs bones|Bones|Serach:5"},
+lifecycle:{q:"Name a Jewish lifecycle event",
+ a:"Brit Milah|Bris|Circumcision:1; Bar Mitzvah:1; Bat Mitzvah:1; Wedding|Chuppah:1; Pidyon Haben:2; Shiva:2; Funeral|Levaya:2; Upsherin|Chalaka:3; Yahrzeit:3; Engagement|Vort|Tenaim:3; Sheva Brachot:3; Baby naming|Naming:3; Kaddish:3; Simchat Bat|Zeved Habat:4; Shalom Zachor:4; Aufruf:4; Get|Divorce:4; Conversion|Giyur:4; Stone setting|Matzevah|Tombstone:4; Shloshim:4; Bedeken:4; Siyum:4; Yichud:5"},
+family:{q:"Name a family member in Hebrew",
+ a:"Abba|Av:1; Ima|Em:1; Ach|Achi:2; Achot|Achoti:2; Ben:2; Bat|Bas:2; Saba:3; Savta:3; Dod:3; Doda:3; Mishpacha:3; Horim:3; Yeled|Yalda|Yeladim:3; Baal|Ishi:4; Isha|Ishti:4; Neched|Nechad:4; Nechda:4; Kallah|Kala:4; Chatan|Chasan:4; Choten:5; Chamot:5; Teomim:5; Bechor:5; Ben dod|Bat doda:5; Gis|Gisa:6; Mechutan|Mechuteneste:6"},
+uk:{q:"Name a place in the UK with a Jewish community",
+ a:"Golders Green:1; Stamford Hill:1; London:1; Manchester:1; Hendon:1; Edgware:2; Stanmore:2; Finchley:2; Prestwich:2; Salford|Broughton Park:2; Whitefield:2; Gateshead:2; Leeds:2; Borehamwood:3; Radlett:3; Bushey:3; Mill Hill:3; Hampstead:3; Temple Fortune:3; Hale:3; Glasgow|Giffnock:3; Liverpool:3; Birmingham:3; Ilford|Redbridge:3; Barnet:3; Hackney:3; St Johns Wood:3; Cheetham Hill:4; Crumpsall:4; Sale:4; Bury:4; Altrincham:4; Brighton:4; Bournemouth:4; Southend|Westcliff:4; Newcastle:4; Elstree:4; Kenton:4; Pinner:4; Wembley:4; Woodside Park:4; Whitechapel|East End:4; Clapton:4; Moortown|Alwoodley:4; Canvey Island:5; Cardiff:5; Edinburgh:5; Hull:5; Sheffield:5; Nottingham:5; Leicester:5; Cambridge:5; Oxford:5; Maida Vale:5; Belfast:6"},
+moshe:{q:"Name something from Moshe's life",
+ a:"Basket|Nile|Teivah:1; Burning bush:1; Staff|Mateh:1; Pharaoh:1; Plagues:1; Splitting the sea|Red Sea|Kriat Yam Suf:1; Mount Sinai|Har Sinai:1; Ten Commandments|Tablets|Luchot:1; Golden calf:1; Manna:1; Hitting the rock|Rock|Mei Meriva:1; Miriam:1; Aharon|Aaron:1; Mishkan|Tabernacle:2; Yehoshua|Joshua:2; Yitro|Jethro:2; Tzipora|Zipporah:2; Batya|Pharaohs daughter:2; Yocheved:2; Killing the Egyptian|Egyptian:2; Midian|Shepherd|Sheep:2; Hot coal|Coal|Burning coal:2; Stutter|Kvad peh|Heavy of speech:3; Mount Nevo|Nevo|Nebo:3; Breaking the tablets:3; Shining face|Karnei or|Veil:3; Spies|Meraglim:3; Korach:3; Forty years|40 years:3; 120 years|120:3; Ohel moed|Tent of meeting:3; Removing shoes|Holy ground:3; Song of the sea|Az Yashir:3; Copper snake|Nechash nechoshet:4; Gershom|Eliezer:4; Amalek|Raised arms:4; Seventy elders|70 elders:4; Unknown grave|Burial place:4; Lost lamb:5"},
+wedding:{q:"Name something at a Jewish wedding",
+ a:"Chuppah|Huppah|Canopy:1; Ring:1; Kallah|Bride:1; Chatan|Groom:1; Breaking the glass|Glass:2; Ketubah:2; Sheva Brachot:2; Mazal tov|Mazel tov:2; Bedeken|Veiling:3; Yichud:3; Wine|Cup of wine:3; Rabbi:3; Chair dance|Hora|Lifting the chairs:3; Dancing:3; Kiddushin|Erusin:4; Tenaim|Breaking a plate:4; Circling|Hakafot|Seven circles:4; Kabbalat panim:4; Witnesses|Edim:4; Fasting|Fast:4; Band|Music:3; Badchan|Jester:5; Mitzvah tantz|Mitzvah dance:5; Kittel:5; Aufruf:5; Shtick:5"},
+days:{q:"Name a day of the week in Hebrew",
+ a:"Shabbat|Shabbos|Yom Shabbat:1; Yom Rishon|Rishon:1; Yom Sheni|Sheni:2; Yom Shishi|Shishi:2; Yom Shlishi|Shlishi:2; Yom Revii|Revii|Reviyi:3; Yom Chamishi|Chamishi:3; Erev Shabbat|Erev Shabbos:3; Motzei Shabbat|Motzei Shabbos|Motzash:4"},
+songs:{q:"Name a Jewish song (any kind)",
+ a:"Hava Nagila:1; Adon Olam:1; Shalom Aleichem:1; Dayenu:1; Maoz Tzur:1; Hatikvah:1; Hevenu Shalom Aleichem|Heveinu shalom:2; Siman Tov|Siman tov umazal tov:2; Am Yisrael Chai:2; Yerushalayim shel Zahav|Jerusalem of Gold:2; Lecha Dodi:2; Chad Gadya:2; Avinu Malkenu:2; Oseh Shalom:2; Hinei ma tov|Hine ma tov:2; Mah Nishtanah|Ma nishtana:2; Eliyahu Hanavi:2; Shir Hamaalot:2; Kol Haolam Kulo|Gesher Tzar Meod:2; Dreidel song|I have a little dreidel:2; Od Yishama:3; Yigdal:3; Echad Mi Yodea:3; Ani Maamin:3; David Melech Yisrael:3; Tzena Tzena:3; Yom Zeh Leyisrael|Yom zeh mechubad:3; Vehi Sheamda:3; Sevivon|Sevivon sov sov sov:3; Ein Keloheinu:3; Etz Chaim Hi:3; Yedid Nefesh:3; Eshet Chayil:3; Tzur Mishelo:4; Kah Ribon|Yah ribon:4; Dror Yikra:4; Bar Yochai:4; Esa Einai:4; Lo Yisa Goy:4; Erev shel shoshanim:4; Halleluya:4; Shema Koleinu:4; Adir Bimlucha|Ki lo naeh:4; Shoshanat Yaakov:4; Mishenichnas Adar:4; Hanerot Halalu:4; Bilvavi:4; Ufaratzta|Uforatzto:4; Ki Lekach Tov:4; Ki Eshmera Shabbat:5; Anim Zemirot:5; Mi Haish:5; Ana Bekoach:5; Asher Bara:5; Kol Dodi:5"},
+women:{q:"Name a woman from Tanach",
+ a:"Sarah:1; Rivka|Rebecca:1; Rachel:1; Leah:1; Miriam:1; Esther:1; Ruth:1; Chava|Eve:1; Devorah|Deborah:2; Chana|Hannah:2; Yocheved:2; Naomi:2; Tzipora|Zipporah:3; Batsheva|Bathsheba:3; Michal:3; Avigail|Abigail:3; Yael|Jael:3; Dina|Dinah:3; Tamar:3; Hagar:3; Huldah:4; Batya|Pharaohs daughter:4; Shifra:4; Puah:4; Rachav|Rahab:4; Peninah:4; Bilhah:5; Zilpah:5; Achsah:5; Elisheva:5; Avishag:5; Merav:5; Osnat|Asenath:5; Keturah:5; Serach:6; Machla|Daughters of Tzelofchad|Tirtza|Noa|Chogla|Milka:6; Rizpah:6; Yehosheva:6; Haggit:6"},
+rhyk:{q:"Name something connected with Rosh Hashanah or Yom Kippur",
+ a:"Shofar:1; Apples and honey|Apple|Honey:1; Fasting|Fast:1; Teshuva|Repentance:2; Tashlich:2; Kol Nidre:2; Neilah:3; Yizkor:3; Kittel|White clothes|White:3; No leather shoes|Non-leather shoes:3; Machzor:3; Pomegranate:3; Round challah:3; Avinu Malkenu:3; Selichot:3; Shana tova|Ketiva vachatima tova:3; Simanim|Symbolic foods:4; Unetaneh Tokef:4; Kapparot|Kaparos:4; Viduy|Al chet|Ashamnu|Confession:4; Tekiah|Teruah|Shevarim:4; Musaf:4; Book of life|Sefer Hachaim:4; Mikveh:4; Sefer Yonah|Book of Jonah|Jonah:4; Akeidah|Binding of Isaac:4; Fish head:5; Seudah mafseket|Pre-fast meal:5; Hatarat nedarim|Annulment of vows:5; Avodah|Kohen Gadol:5; Chana|Hannah:5; Malkot|Lashes:6; Yoma arichta|Two days:6"},
+fish:{q:"Name a kosher fish",
+ a:"Salmon:1; Tuna:1; Cod:1; Haddock:1; Herring:2; Carp:2; Trout:2; Sardines|Sardine:2; Mackerel:3; Plaice:3; Sole:3; Hake:3; Whitefish:3; Pike:3; Halibut:3; Tilapia:3; Sea bass|Bass:3; Anchovy|Anchovies:4; Snapper:4; Flounder:4; Pollock|Pollack:4; Bream|Sea bream:4; Lemon sole:4; Dover sole:4; Perch:4; Coley|Saithe:5; Mullet:5; Grouper:5; Barramundi:5; Mahi mahi:5; Whiting:5; Tilefish:6"},
+barmitzvah:{q:"Name something at a Bar or Bat Mitzvah",
+ a:"Tefillin:1; Torah reading|Leining|Aliyah:1; Party|Celebration|Seudah:1; Presents|Gifts|Money:1; Thirteen|13:1; Twelve|12:2; Speech|Drasha|Pshetel:2; Haftarah:2; Kiddush:2; Tallit|Tallis:2; Throwing sweets|Sweets|Candy:2; Mazal tov:2; Parasha:2; Dancing|Hora:2; Siddur:3; Photos|Photographer:3; Yad|Pointer:3; Kippot|Personalised kippot|Kippah:3; Band|Music|DJ:3; Suit|New suit|Hat:3; Kiddush cup|Becher:3; Rabbi:3; Bimah:3; Bentchers|Bencher:4; Seforim|Books:4; Mitzvah project|Chesed project:4; Siyum:4"},
+tencom:{q:"Name one of the Ten Commandments",
+ a:"Keep Shabbat|Shabbat|Remember Shabbat|Sabbath:1; Honour your parents|Honor your parents|Kibbud av vaem|Parents:1; Do not murder|Murder|Lo tirtzach|Kill:1; Do not steal|Steal|Stealing|Lo tignov:1; I am Hashem|Anochi|I am the Lord|Belief in G-d:2; No other gods|Idols|Idolatry|Other gods:2; Do not take Gods name in vain|Name in vain|Vain|Lo tisa:2; Do not commit adultery|Adultery|Lo tinaf:2; Do not bear false witness|False witness|Lying|Lie:2; Do not covet|Covet|Coveting|Jealousy|Lo tachmod:2"},
+sukkot:{q:"Name something connected with Sukkot",
+ a:"Sukkah:1; Lulav:1; Etrog|Esrog:1; Arba Minim|Four species:2; Hadassim|Myrtle:3; Aravot|Willows:3; Schach|Sechach:3; Ushpizin:3; Decorations|Noi sukkah:3; Simchat Torah:3; Hoshanot|Hoshana:4; Hallel:4; Hoshana Rabba:4; Shemini Atzeret:4; Naanuim|Shaking:4; Ananei hakavod|Clouds of glory:4; Simchat Beit Hashoeivah|Water drawing:5; Kohelet|Ecclesiastes:5; Pitam:5; Nisuch hamayim|Water libation:6"},
+foodheb:{q:"Name a food in Hebrew",
+ a:"Lechem:1; Mayim:1; Tapuach:2; Basar:2; Dag:2; Chalav:2; Beitza|Beitzah:2; Yayin:2; Devash:2; Of:3; Gvina:3; Tamar:3; Teena|Teenah:3; Rimon:3; Zayit|Zeitim:3; Anavim|Enav:3; Melach:3; Banana:3; Tapuz:3; Gezer:4; Melafefon:4; Agvaniya:4; Tapuach adama|Tapuchei adama:4; Orez:4; Sukar:4; Kemach:4; Uga|Ugah:4; Glida:4; Shokolad:4; Avatiach:4; Limon:4; Shum:5; Batzal:5; Chema:5; Tut:5; Agas:5; Pilpel:5; Chasa:5; Egoz:5; Shaked:5; Chita|Chitah:5; Seora|Seorah:5; Afuna:6; Shezif:6; Afarsek:6; Mishmesh:6; Chatzil:6; Kishu:6; Kruv:6"},
+avot:{q:"Name one of the Avot or Imahot (Patriarchs and Matriarchs)",
+ a:"Avraham|Abraham:1; Yitzchak|Isaac:1; Yaakov|Jacob:1; Sarah:1; Rivka|Rebecca|Rebekah:2; Rachel:2; Leah:2; Bilhah:6; Zilpah:6"},
+shavuot:{q:"Name something connected with Shavuot",
+ a:"Cheesecake:1; Dairy|Milk:1; Ruth|Megillat Ruth:1; Matan Torah|Giving of the Torah|Torah:1; Ten Commandments|Aseret Hadibrot:1; Mount Sinai|Har Sinai:1; Moshe:1; Blintzes:2; Tikkun Leil Shavuot|Learning all night|Tikkun:2; Flowers|Greenery|Plants:2; Bikkurim|First fruits:2; Omer|Counting the omer|Seven weeks|49 days:2; Wheat harvest|Harvest:3; Kreplach:3; Milk and honey:3; Akdamut:4; Yizkor:4; Shtei halechem|Two loaves:4; King David|David:4; Lasagne|Lasagna:4; Atzeret:5; Sambusak:5; Azharot:5; Siete cielos|Seven heavens:6; Ketubah:6"},
+animalsheb:{q:"Name an animal in Hebrew",
+ a:"Kelev:1; Chatul|Chatula:1; Sus:1; Para|Parah:2; Aryeh|Arieh:2; Dov:2; Pil:2; Nachash:2; Dag:2; Tzipor|Tzippor:2; Chamor:2; Gamal:2; Kof:3; Tarnegol|Tarnegolet:3; Keves|Kivsa|Seh:3; Arnav|Arnevet:3; Achbar:3; Tzfardea:3; Dvora|Dvorah:3; Nemala:3; Parpar:3; Zeev:3; Shual:3; Tzvi:3; Yona:3; Shor:3; Ez|Gedi:4; Tzav:4; Namer:4; Barvaz:4; Orev:4; Nesher:4; Yanshuf:4; Zebra:4; Girafa|Djirafa:4; Tolaat:4; Akrav:4; Akavish:4; Zvuv:4; Chazir:4; Egel:4; Ayal:4; Tanin:5; Yatush:5; Tavas:5; Kipod:5; Atalef:5; Letaah:5; Hipopotam:5; Livyatan:6"},
+eden:{q:"Name something from the story of Gan Eden",
+ a:"Snake|Serpent|Nachash:1; Apple|Fruit:1; Tree of knowledge|Etz hadaat:1; Adam:1; Chava|Eve:1; Tree of life|Etz hachaim:2; Rib|Tzela:2; Fig leaves|Figs:2; Naming the animals|Animals:2; Garden|Gan:2; Banished|Expulsion|Exile:2; Keruvim|Cherubim|Flaming sword:3; Garments of skin|Clothes:3; Dust|Afar:3; Soul|Nishmat chaim|Breath:3; Four rivers|Rivers|Pishon|Gichon:4; Sweat|Bread by sweat:4; Thorns|Thistles:4; Childbirth|Pain in childbirth:4; Ayeka|Where are you|Hiding:4; Ezer kenegdo|Helper:4; Gold|Shoham:5; Friday|Day six|Erev Shabbat:5"},
+tubishvat:{q:"Name something connected with Tu Bishvat",
+ a:"Trees:1; Fruit:1; Planting|Plant a tree:1; New year for trees|Rosh Hashanah lailan:1; Seven species|Shivat haminim:2; Dried fruit:2; Carob|Bokser|Charuv:2; Almonds|Almond blossom|Shkediya:2; Seder|Tu Bishvat seder:2; Shevat:2; Figs:3; Dates:3; Pomegranates:3; Olives:3; Grapes|Wine:3; JNF|KKL|Keren Kayemet:3; Nature|Environment|Ecology:3; Nuts:4; Four cups:4; Maaser|Tithes|Orlah:4; Hashkediya porachat:4; Kabbalists|Arizal|Tzfat:5; Etrog jam|Etrog:5; Prickly pear|Sabra:5"},
+nature:{q:"Name something in nature, in Hebrew",
+ a:"Shemesh:1; Yareach:1; Geshem:1; Kochav|Kochavim:2; Sheleg:2; Ruach:2; Anan|Ananim:2; Har:2; Yam:2; Etz:2; Shamayim:2; Eretz|Adama:2; Or:2; Esh:2; Mayim:2; Gan:2; Keshet:3; Barad:3; Raam:3; Barak:3; Tal:3; Nahar:3; Midbar:3; Perach:3; Even|Sela:3; Choshech:3; Sade:3; Yaar:4; Chol:4; Gal|Galim:4; Sharav|Hamsin:4; Kerach:4; Avir:4; Nachal:4; Maayan:4; Deshe:4; Ilan:4; Aleh:4; Ed:5; Seara:5; Shachar:5"},
+mammals:{q:"Name a kosher land mammal",
+ a:"Cow|Cattle:1; Sheep|Lamb:1; Goat:1; Deer:2; Ox|Bull:2; Bison|Buffalo:3; Giraffe:3; Antelope:3; Gazelle:3; Yak:4; Ibex:4; Moose:4; Elk:4; Reindeer|Caribou:4; Water buffalo:4; Oryx:5; Wildebeest|Gnu:5; Springbok:5; Impala:5; Mountain goat:5; Okapi:6; Addax:6; Chamois:6; Kudu:6; Eland:6; Musk ox:6"},
+megillot:{q:"Name one of the five Megillot",
+ a:"Esther:1; Ruth:2; Eichah|Eicha|Lamentations:3; Kohelet|Koheles|Ecclesiastes:3; Shir Hashirim|Song of Songs:3"},
+pesachprep:{q:"Name something you do to get ready for Pesach",
+ a:"Cleaning|Spring cleaning:1; Bedikat chametz|Searching for chametz:1; Burning chametz|Biur chametz:1; Selling chametz|Mechirat chametz:2; Kashering|Koshering:2; Changing dishes|Pesach dishes|Turning over the kitchen:2; Baking matzah|Buying matzah:2; Shopping:2; Seder plate|Preparing the seder plate:2; Feather|Candle|Wooden spoon:2; Haggadah|Learning the haggadah:2; Covering counters|Covering:3; Maot chittim|Kimcha depischa:3; Taanit bechorot|Fast of the firstborn|Siyum:3; Bitul chametz|Kol chamira:3; Ten pieces|Ten pieces of bread:3; Charoset|Making charoset:3; Hagalah|Boiling:3; New clothes|Clothes:3; Shabbat Hagadol|Rabbis drasha:4; Inviting guests|Kol dichfin:4; Libun|Blowtorch:4; Tevilat kelim|Toveling:4; Mayim shelanu|Water that rested:5"},
+school:{q:"Name something at school, in Hebrew",
+ a:"Sefer:1; Morah|Moreh:1; Talmid|Talmida:1; Beit sefer:1; Iparon:2; Et:2; Machberet:2; Kita:2; Luach:2; Shulchan:2; Kise|Kiseh:2; Tik:2; Mivchan:3; Shiur:3; Hafsaka:3; Daf:3; Sargel:4; Machak:4; Tziyun:4; Menahel:4; Shiurei bayit:4; Mispar:4; Mechaded:5; Chibur:5"},
+inventions:{q:"Name an Israeli invention, brand or company",
+ a:"Waze:1; Iron Dome:2; Drip irrigation:2; USB flash drive|Disk on Key:2; Cherry tomatoes:2; SodaStream:2; Bamba:2; Rummikub:2; Uzi:2; Mobileye:3; Wix:3; Check Point|Firewall:3; Viber:3; ICQ:3; Fiverr:3; Krav Maga:3; Desalination:3; Pillcam|Capsule camera:4; Teva:4; Moovit:4; Monday|Monday.com:4; Epilady:4; Israeli bandage|Emergency bandage:4; Netafim:4; Copaxone:5; ReWalk|Exoskeleton:5; Watergen:5; Tavor:5; Lemonade:6"},
+david:{q:"Name something from the story of King David",
+ a:"Goliath|Golyat:1; Sling|Slingshot|Stones:1; Harp|Kinor:1; Tehillim|Psalms:1; Shaul|Saul:1; Yonatan|Jonathan:1; Shepherd|Sheep:1; Jerusalem|Ir David|City of David:1; Bethlehem|Beit Lechem:2; Yishai|Jesse:2; Shmuel|Anointing|Oil:2; Batsheva:2; Shlomo|Solomon:2; Avshalom|Absalom:2; Michal:2; Philistines|Plishtim:2; Avigail:3; Natan|Nathan:3; Uriah:3; Dancing|Dancing before the ark:3; Ark|Aron:3; Yoav|Joab:3; Ein Gedi|Cave|Cutting Shauls cloak:3; Lion|Bear:3; Spear|Javelin:3; Moshiach|Son of David:3; Amnon:4; Tamar:4; Adoniyahu:4; Ruth|Boaz:4; Shavuot:4; Census|Plague:4; Araunah|Threshing floor|Goren Aravna:5; Mighty men|Gibborim:5; Shimi:5; Achitofel:5; Achish|Madness:5"},
+yonah:{q:"Name something from the story of Yonah",
+ a:"Whale|Big fish|Dag gadol|Fish:1; Nineveh|Ninveh:1; Ship|Boat:1; Storm:1; Repentance|Teshuva:1; Sailors:2; Tarshish:2; Jaffa|Yafo|Joppa:2; Gourd|Kikayon|Plant|Vine:2; Sackcloth|Ashes:2; Three days|Three days and three nights:2; Yom Kippur|Mincha:2; Thrown overboard|Thrown into the sea:2; Prayer|Tefillah:2; Belly|Fishs belly:2; Lots|Goral:3; Worm:3; Ninevehs king|The king:3; Sleeping|Sleep:3; Fasting|Fast:3; Animals|Cattle:4; East wind|Sun|Hot wind:4; Amittai|Son of Amittai:4; 120000|120000 people:5; Gat Hachefer:5"},
+lagbaomer:{q:"Name something connected with Lag Baomer",
+ a:"Bonfires|Fires|Bonfire:1; Meron:1; Rabbi Shimon bar Yochai|Rashbi:1; Bows and arrows|Bow and arrow:2; Upsherin|Chalaka:2; Haircuts|Weddings:2; Rabbi Akiva:2; Rabbi Akivas students|Plague|24000 students:2; Zohar:2; Omer|Sefirat haomer:2; Hilula|Hillula:3; Bar Yochai:3; Parade|Parades:3; Barbecue|BBQ|Picnic:3; Music:3; Carob|Bokser|Charuv:4; Rainbow|Keshet:4; Cave|Pekiin:4; Bar Kochba:4; 33|33rd day|Thirty three:5; Hod shebehod:5; Torches:5; Eggs:6"},
+headcover:{q:"Name a Jewish head covering",
+ a:"Kippah|Kipa|Yarmulke|Kippot:1; Shtreimel:2; Black hat|Hat|Fedora:2; Sheitel|Wig:2; Borsalino:3; Tichel:3; Snood:3; Knitted kippah|Kippah sruga:3; Velvet kippah:3; Spodik:4; Bukharian kippah|Bucharian kippah:4; Tallit:4; Trilby:4; Kolpik:5; Turban:5; Shpitzel:5; Mitznefet:5; Homburg:5; Cap|Kashket:5"},
+breads:{q:"Name a kind of bread eaten by Jews",
+ a:"Challah:1; Matzah|Matza:1; Bagel|Bagels:1; Pitta|Pita:2; Rye|Rye bread:2; Bialy:3; Shmurah matzah:3; Malawach:4; Pletzel:4; Pumpernickel:4; Kubaneh:4; Laffa|Lafa:4; Jerusalem bagel|Kaak|Beigele:4; Lachuch|Lahoh:5; Bulke|Bulka|Bulkie:5; Kitke:5; Barches|Berches:5; Mufleta:5; Jachnun:5"},
+dailymitzvot:{q:"Name a mitzvah you can do every day",
+ a:"Tefillin:1; Tzitzit|Tzitzis:1; Shema:1; Davening|Prayer|Tefillah:1; Tzedakah|Charity:1; Brachot|Blessings|Making a bracha:1; Learning Torah|Talmud Torah|Torah learning:1; Honouring parents|Kibbud av vaem:1; Eating kosher|Kashrut:2; Mezuzah:2; Netilat yadayim|Washing hands:2; Chesed|Kindness:2; Not speaking lashon hara|Lashon hara|Shmirat halashon:2; Bentching|Birkat hamazon:2; Modeh Ani:2; Bikur cholim|Visiting the sick:3; Hachnasat orchim|Hospitality:3; Love your neighbour|Veahavta lereacha:3; Belief|Emunah:3; Loving Hashem|Ahavat Hashem:3; Gemilut chasadim:3; Teshuva:3; Asher yatzar:3; Yirat shamayim|Fear of Heaven:4; Standing for elders:4; Returning lost items|Hashavat aveida:4; Bal tashchit|Not wasting:4; Remembering the Exodus|Zechirat yetziat mitzrayim:4; Bal talin|Paying workers on time:5; Feeding animals first:5; 100 brachot|100 blessings:5"},
+kotel:{q:"Name something people do at the Kotel",
+ a:"Pray|Davening:1; Put a note in the wall|Note|Notes|Kvitel:1; Bar mitzvah:2; Touch the stones|Kiss the wall|Touching:2; Put on tefillin|Tefillin:2; Tehillim|Psalms:2; Minyan:2; Wear a kippah|Kippah:2; Cry|Tears:3; Walk backwards:3; Birkat Kohanim|Priestly blessing:3; Tunnel tour|Tunnels:3; Selichot:3; Wash hands:3; Sing|Dance:3; Give tzedakah|Charity:3; Take photos|Selfie:3; Tear clothes|Kriah:4; Army ceremony|Swearing in:4; Hear the shofar:4; Robinsons Arch:5"},
+brachot:{q:"Name a bracha (blessing) said over food or drink",
+ a:"Hamotzi:1; Shehakol:2; Haetz|Borei pri haetz:2; Haadama|Borei pri haadama:2; Hagafen|Borei pri hagafen:2; Mezonot|Borei minei mezonot:2; Birkat hamazon|Bentching:3; Shehecheyanu:3; Netilat yadayim|Al netilat yadayim:3; Al hamichya|Al haetz|Al hagefen|Bracha achrona:4; Borei nefashot:4; Hatov vehametiv:5; Besamim|Borei minei besamim:5"},
+species:{q:"Name one of the Seven Species of the Land of Israel",
+ a:"Olives|Olive|Zayit|Olive oil:1; Grapes|Grape|Gefen|Vine|Wine:2; Figs|Fig|Teena:2; Pomegranates|Pomegranate|Rimon:2; Wheat|Chitah:2; Barley|Seorah:3; Dates|Date|Tamar|Date honey|Honey:3"},
+tishrei:{q:"Name a festival or fast in the month of Tishrei",
+ a:"Rosh Hashanah:1; Yom Kippur:1; Sukkot:1; Simchat Torah:2; Shemini Atzeret:3; Tzom Gedaliah|Fast of Gedaliah:4; Hoshana Rabba:4; Chol Hamoed:4; Isru Chag:5"},
+tishabav:{q:"Name something connected with Tisha B'Av",
+ a:"Fasting|Fast:1; Eichah|Lamentations:1; Destruction of the Temple|Churban|Temple:1; Kinot|Kinnos:2; Sitting on the floor|Low stools:2; No leather shoes:2; Three weeks|Nine days:2; Sinat chinam|Baseless hatred:2; Spies|Meraglim:3; Egg and ashes|Seudah mafseket:3; Romans:3; Babylonians:3; Nevuchadnetzar|Nebuchadnezzar:3; Kamtza and Bar Kamtza|Bar Kamtza:3; Kotel:3; Titus:4; Dim lights|Darkness:4; Expulsion from Spain:4; Beitar|Bar Kochba:4; No greetings:4; Tefillin at Mincha:5; Shabbat Nachamu|Nachamu:5; Moshiach:5"},
+symbols:{q:"Name a national symbol of Israel",
+ a:"Israeli flag|Flag:1; Magen David|Star of David:1; Hatikvah|National anthem:1; Menorah|State emblem:2; Blue and white:2; Hoopoe|Duchifat:3; Anemone|Kalanit:3; Olive branches:3; Sabra|Prickly pear|Tzabar:3; Shekel:3; Jerusalem:3; Falafel:3; Olive tree:4; Hebrew:4; Hummus:4; Gazelle:5; Tallit:5"},
+kohensurnames:{q:"Name a Jewish surname linked to Kohanim or Leviim",
+ a:"Cohen:1; Levy|Levi:1; Kahn|Kahane|Kahana:2; Katz:2; Levine|Levin:2; Kohn|Cohn:2; Kaplan:3; Segal:3; Kagan|Kogan:3; Levinson:3; Halevi|Halevy:3; Hacohen:3; Cowen|Cowan:3; Horowitz:4; Levitt|Leavitt:4; Lewis:4; Rappaport|Rapoport:5; Lowe:5; Azoulay:6"},
+places:{q:"Name a place mentioned in Tanach",
+ a:"Egypt|Mitzrayim:1; Canaan|Eretz Yisrael:1; Jerusalem|Yerushalayim:1; Mount Sinai|Sinai:1; Red Sea|Yam Suf:1; Jordan|Yarden:2; Babylon|Bavel:2; Sodom|Sedom:2; Hebron|Chevron:2; Jericho|Yericho:2; Garden of Eden|Eden:2; Gomorrah|Amora:3; Ur Kasdim|Ur:3; Charan|Haran:3; Beit El|Bethel:3; Shechem:3; Beer Sheva:3; Goshen:3; Moav|Moab:3; Ararat:3; Moriah:3; Nineveh:3; Shushan|Susa:3; Bethlehem|Beit Lechem:3; Dead Sea:3; Edom:4; Ammon:4; Shiloh:4; Mount Nevo|Nebo:4; Mount Carmel|Carmel:4; Tarshish:4; Assyria|Ashur:4; Persia|Paras:4; Gaza|Aza:4; Kinneret:4; Ai:5; Gilgal:5; Gerizim:5; Eival|Ebal:5; Gat|Gath:5; Ein Gedi:5; Tyre|Tzor:5; Sidon|Tzidon:5; Damascus:5; Midian:5; Marah:5; Kadesh|Kadesh Barnea:5; Pitom|Pithom:5; Raamses:5; Gilad|Gilead:5; Bashan:5; Chorev|Horeb:5; Tzoar|Zoar:6; Ekron:6; Refidim:6; Elim:6; Megiddo:6; Givon|Gibeon:6; Ramah:6; Anatot:6; Mitzpah:6; Lachish:6"},
+miracles:{q:"Name a miracle from Tanach",
+ a:"Splitting of the sea|Kriat Yam Suf|Red Sea:1; Manna:1; Burning bush:1; Ten plagues|Plagues:2; Water from the rock|Rock:2; Walls of Jericho|Jericho:2; Jonah and the fish|Yonah|Big fish:2; Daniel in the lions den|Lions den:2; Staff turning into a snake|Snake:2; Bilaams donkey|Talking donkey:2; Sun standing still|Sun stood still:3; Fiery furnace|Chananya Mishael Azarya:3; Eliyahu on Mount Carmel|Fire from heaven|Carmel:3; Splitting of the Jordan|Jordan:3; Pillar of cloud|Pillar of fire|Clouds of glory:3; Quail|Slav:3; Korach swallowed|Earth swallowing Korach:3; Eliyahus chariot|Chariot of fire:3; Writing on the wall|Mene mene tekel:3; Miriams well|Well:3; Elisha and the oil|Pots of oil|Oil:4; Blossoming staff|Almond blossoms:4; Sarah giving birth|Yitzchaks birth:4; Copper snake:4; Reviving the boy|Revival:4; Gideons fleece|Fleece:4; Samsons strength|Shimshon:4; Leprous hand|Moshes hand:4; Naaman healed|Naaman:5; Floating axe head|Axe:5; Sundial|Shadow on the dial:5; Sennacherib|Sancheriv|Assyrian army:5; Hailstones|Stones from heaven:5"},
+kashrut:{q:"Name a word or rule connected with kashrut",
+ a:"Kosher:1; Meat|Fleishig|Basari:1; Milk|Milchig|Chalavi|Dairy:1; Pareve|Parve:2; Treif|Treyf|Non kosher:2; Hechsher|Kosher symbol|Certification:3; Shechita:3; Glatt:3; Mashgiach|Supervisor:3; Waiting six hours|Waiting|Six hours:3; Scales and fins|Fins and scales:3; Split hooves|Chews the cud|Cloven hooves:3; Kashering|Hagala|Libun:4; Toveling|Tevilat kelim:4; Salting|Melicha:4; Chalav Yisrael|Cholov Yisroel:4; Chametz:4; Kitniyot|Kitniyos:4; Blood|Dam:4; Two sinks|Separate sinks:5; Bishul Yisrael:5; Pat Yisrael|Pas Yisroel:5; Checking for bugs|Insects|Bedikat tolaim:5; Maaser|Terumot umaasrot|Tithes:5; Orlah:6; Chadash|Yashan:6; Gid hanasheh|Sciatic nerve:6; Chelev|Forbidden fat:6"},
+slang:{q:"Name an Israeli slang word or expression",
+ a:"Sababa:1; Yalla:1; Achla:1; Balagan:1; Tachles:2; Stam:2; Davka:2; Mamash:2; Ahalan:2; Walla|Wallak:2; Yaani|Yani:2; Beseder:2; Nu:2; Freier|Fryer:3; Kapara|Kapara alecha:3; Chaval al hazman:3; Sachten|Sachteinu:3; Al hapanim:3; Lo nora:3; Tembel:3; Shtuyot:3; Yofi|Yofi tofi:3; Esh:3; Magniv:4; Fadicha:4; Chafif:4; Kombina:4; Jobnik:4; Basa:4; Chalas:4; Pitzutz:5"},
+presidents:{q:"Name a President of Israel", sur:true,
+ a:"Chaim Weizmann:1; Shimon Peres:1; Isaac Herzog|Yitzhak Herzog|Bougie Herzog:2; Reuven Rivlin|Ruvi Rivlin:2; Chaim Herzog:3; Yitzhak Ben-Zvi|Ben Zvi:3; Zalman Shazar:4; Yitzhak Navon:4; Ezer Weizman:4; Ephraim Katzir:5; Moshe Katsav:5"},
+godnames:{q:"Name a name or title used for G-d",
+ a:"Hashem:1; Elokim|Elohim:1; Adonai|Ado-nai:1; Shaddai|El Shaddai|Shakai:2; Hakadosh Baruch Hu:3; Ribono shel olam:3; Shechinah:3; Melech Malchei Hamelachim|King of kings|Melech:3; Avinu|Avinu Malkenu:4; Hamakom:4; Tzevaot|Tzvakot:4; Yah|Kah:4; El|Kel:4; Harachaman|Rachaman:4; Borei|Creator|Borei Olam:4; Ehyeh|Ehyeh asher ehyeh:5; Shalom:5; Ein Sof:5; Tzur Yisrael|Rock of Israel:5; Elyon|El Elyon:5; Atik Yomin:6"},
+titles:{q:"Name a Jewish religious title or role",
+ a:"Rabbi:1; Rav:1; Rebbe:1; Chacham|Haham:2; Rebbetzin:2; Chazan|Cantor:2; Rosh Yeshiva:2; Chief Rabbi:2; Kohen:2; Dayan:3; Mashgiach:3; Melamed:3; Morenu|Moreinu:3; Gaon:3; Maggid:3; Posek:3; Sofer:3; Shochet:3; Mohel:3; Gabbai:3; Shamash|Shammes:3; Levi:3; Tzaddik:3; Reb:3; Admor:4; Rabbanit:4; Rishon Lezion:4; Talmid chacham:4; Baal koreh|Baal kriah:4; Baal tefillah:4; Baal tokea:4; Shaliach|Shliach:4; Rosh Kollel:4; Menahel:4; Av Beit Din:5; Nasi:5; Rabban:5; Mara datra:5; Moreh tzedek:5; Mashpia:5"},
+musicians:{q:"Name a Jewish musician or singer", sur:true,
+ a:"Bob Dylan:1; Barbra Streisand:1; Leonard Cohen:1; Amy Winehouse:1; Paul Simon|Simon and Garfunkel:1; Art Garfunkel:2; Billy Joel:2; Neil Diamond:2; Shlomo Carlebach:2; Mordechai Ben David|MBD:3; Avraham Fried:3; Yaakov Shwekey:3; Matisyahu:3; Ishay Ribo:3; Gene Simmons:3; Irving Berlin:3; George Gershwin:3; Leonard Bernstein:3; Itzhak Perlman:3; Drake:3; Lipa Schmeltzer:4; Benny Friedman:4; Omer Adam:4; Ofra Haza:4; Idan Raichel:4; Lou Reed:4; Carole King:4; Yehudi Menuhin:4; Daniel Barenboim:4; Kenny G:4; Barry Manilow:4; Bette Midler:4; Burt Bacharach:4; Dudu Fisher:4; Naomi Shemer:4; Arik Einstein:4; Hanan Ben Ari:4; Eyal Golan:4; Topol:4; Jascha Heifetz:5; Isaac Stern:5; Paula Abdul:5; Herb Alpert:5; Marc Bolan:5; Joey Ramone:5; Geddy Lee:5; Yossi Green:5; Sarit Hadad:5; Yehoram Gaon:5; Zohar Argov:5; Helen Shapiro:6; Peter Green:6; Mike Bloomfield:6; Ramblin Jack Elliott:6"},
+objects:{q:"Name a famous object from Tanach",
+ a:"Noahs ark|Teivah:1; Tablets|Luchot|Ten commandments:1; Golden calf:1; Coat of many colours|Josephs coat|Ketonet passim:1; Moshes staff|Staff|Mateh:1; Burning bush:1; Davids sling|Sling:2; Rainbow:2; Yaakovs ladder|Ladder:2; Ark of the covenant|Aron:2; Menorah:2; Shofar|Shofars of Jericho:3; Harp|Kinor:3; Goblet|Yosefs goblet|Silver cup:3; Tower of Babel:3; Red stew|Lentil stew|Lentils:3; Pit|Yosefs pit:3; Gallows|Hamans gallows:3; Copper snake:4; Scarlet cord|Red thread|Rachavs rope:4; Fleece|Gideons fleece:4; Jawbone|Donkeys jawbone:4; Shlomos throne|Throne:4; Urim Vetumim:4; Teraphim|Lavans idols|Idols:4; Mandrakes|Dudaim:4; Signet ring|Ring:4; Golden scepter|Scepter:4; Fiery furnace:4; Manna jar:5"},
+torahholidays:{q:"Name a festival that is in the Torah itself",
+ a:"Pesach|Passover:1; Shavuot:1; Sukkot:1; Yom Kippur:1; Rosh Hashanah|Yom Teruah:2; Shabbat:2; Shemini Atzeret:3; Rosh Chodesh:3; Pesach Sheni:4"},
+rabbinicholidays:{q:"Name a Jewish festival or fast that is NOT in the Torah",
+ a:"Chanukah:1; Purim:1; Tu Bishvat:2; Lag Baomer:2; Tisha Bav:2; Yom Haatzmaut:3; Simchat Torah:3; Tu Beav:4; Yom Yerushalayim:4; Yom Hashoah:4; Yom Hazikaron:4; Taanit Esther|Fast of Esther:4; Tzom Gedaliah:4; Asara Betevet|Tenth of Tevet:4; Shiva Asar Betammuz|17 Tammuz:4; Shushan Purim:5; Hoshana Rabba:5; Mimouna:5; Sigd:5; Isru Chag:5; Purim Katan:6; Yom Kippur Katan:6; Seharane:6; Chag Habanot:6; Yud Tes Kislev|19 Kislev:6"},
+british:{q:"Name a famous British Jew (any era)", sur:true,
+ a:"Moses Montefiore:1; Jonathan Sacks|Rabbi Sacks:1; Ephraim Mirvis|Chief Rabbi Mirvis:2; Nicholas Winton:2; Alan Sugar|Lord Sugar:2; Menasseh ben Israel:2; Lionel Rothschild|Rothschild:2; Benjamin Disraeli:2; Amy Winehouse:3; Rosalind Franklin:3; Chaim Weizmann:3; Joseph Hertz|Rabbi Hertz:3; Immanuel Jakobovits|Lord Jakobovits:3; Michael Marks|Simon Marks|Marks and Spencer:3; Jack Cohen|Tesco:3; Israel Zangwill:4; Isaac Wolfson:4; Simon Schama:4; Nigella Lawson:4; Vidal Sassoon:4; Solomon Schonfeld:4; Brian Epstein:4; Martin Gilbert:4; Harold Pinter:4; Moses Gaster|Haham Gaster:5; David Ricardo:5; Rufus Isaacs|Lord Reading:5; Herbert Samuel:5; Ludwig Guttmann:5; Daniel Mendoza:5; Judith Montefiore:5; Leslie Hore-Belisha:6"},
+moshefamily:{q:"Name someone in Moshe's family (any relation)",
+ a:"Aharon|Aaron:1; Miriam:1; Yocheved:2; Tzipora|Zipporah:2; Yitro|Jethro:2; Amram:3; Batya|Pharaohs daughter:3; Gershom:4; Eliezer:4; Levi:4; Kehat|Kohath:5; Nadav:5; Avihu:5; Elazar:5; Itamar:5; Pinchas:5; Elisheva:6; Chur|Hur:6; Kalev|Caleb:6"},
+villains:{q:"Name a villain from Tanach",
+ a:"Haman:1; Pharaoh:1; Goliath:1; Amalek:1; Bilaam|Balaam:2; Korach:2; Kayin|Cain:2; Lavan|Laban:2; Izevel|Jezebel:2; Nevuchadnetzar|Nebuchadnezzar:2; Delilah:2; Esav|Esau:3; Achav|Ahab:3; Sisera:3; Avshalom|Absalom:3; Nimrod:3; Agag:3; Balak:3; Og:3; Zeresh:3; Potiphars wife:3; Shechem:3; Sancheriv|Sennacherib:4; Doeg:4; Achitofel:4; Yeravam|Jeroboam:4; Sichon|Sihon:4; Avimelech:4; Achan:4; Datan|Aviram:4; Menashe:5; Atalya|Athaliah:5; Zimri|Kozbi:5; Ravshakeh|Rabshakeh:6"},
+shlomo:{q:"Name something connected with King Shlomo",
+ a:"Beit Hamikdash|Temple:1; Wisdom:1; Mishlei|Proverbs:2; Shir Hashirim|Song of Songs:2; Kohelet|Ecclesiastes:2; Queen of Sheba|Malkat Sheva:2; 1000 wives|Wives:2; David:2; Two mothers|Judgement|The baby:3; Throne:3; Gold:3; Batsheva:3; Ships|Tarshish:4; Horses|Chariots:4; Shamir|Ashmedai|Ring:4; Talking to animals:4; Peace|Shalom:4; Eruv|Netilat yadayim:6"},
+brit:{q:"Name something connected with a Brit Milah",
+ a:"Mohel:1; Eighth day|Eight days:1; Naming|Name:1; Sandak:1; Brit|Covenant:1; Kvatter|Kvater|Kvaterin:2; Kiseh Eliyahu|Elijahs chair:2; Wine|Drop of wine:2; Seudat mitzvah|Meal:2; Shalom Zachor:2; Avraham:2; Bracha|Lehachniso:3; Breakfast|Bagels:4; Vach nacht|Watch night:4; Pillow:4; Tallit:4"},
+institutions:{q:"Name a Jewish communal institution",
+ a:"Shul|Synagogue|Beit Knesset:1; Yeshiva:1; Cheder:1; Mikveh:2; Kollel:2; Beit Midrash|Bais Medrash:2; Seminary|Sem:2; Talmud Torah:2; Day school|Jewish school:2; Beis Yaakov|Bais Yaakov:2; Beit Din|Beth Din:3; Chevra Kadisha|Burial society:3; Gemach:3; Eruv:3; Mesivta:3; Ulpan:3; Hesder yeshiva|Hesder:3; Shtiebel:3; Kehilla:3; Sanhedrin:3; Mechina:4; Midrasha:4; Ulpana:4; JCC:4; United Synagogue:4; Board of Deputies:5; Kedassia:5; Federation:5"},
+mountains:{q:"Name a mountain mentioned in Tanach",
+ a:"Sinai|Chorev|Horeb:1; Moriah:1; Ararat:2; Zion|Tzion:2; Nevo|Nebo:3; Carmel:3; Mount of Olives|Har Hazeitim:3; Hor|Hor Hahar:4; Gerizim:4; Eival|Ebal:4; Tavor|Tabor:4; Gilboa:4; Hermon|Chermon:4; Seir:5; Gilad|Gilead:5; Lebanon|Levanon:5; Paran:6; Mount Ephraim:6; Bashan:6; Amana:6; Senir|Shenir:6"},
+parashanames:{q:"Name a parasha whose name is a person's name",
+ a:"Noach:1; Korach:2; Yitro|Yisro:2; Balak:3; Pinchas:3; Chayei Sarah:4"},
+tzedakah:{q:"Name a word or idea connected with tzedakah and kindness",
+ a:"Tzedakah|Charity:1; Maaser|Tithe:2; Chesed:2; Gemach:2; Bikur cholim:2; Hachnasat orchim:2; Pushka|Tzedakah box:2; Matanot laevyonim:3; Gemilut chasadim:3; Chai|18:3; Interest-free loan|Free loan:3; Hachnasat kallah:4; Pidyon shvuyim|Redeeming captives:4; Kupah|Tamchui:4; Eight levels|Rambams ladder|Levels of tzedakah:4; Tomchei Shabbos:4; Maot chittim|Kimcha depischa:4; Chomesh:5; Leket|Shikcha|Peah:5"},
+youth:{q:"Name a Jewish youth movement",
+ a:"Bnei Akiva:1; Habonim|Habonim Dror:2; Ezra:2; FZY:3; BBYO:3; Hashomer Hatzair:3; Betar:3; NCSY:3; Noam:3; Tribe:3; Maccabi:3; Tzofim|Israeli Scouts:3; Netzer|LJY Netzer|RSY Netzer:4; JLGB:4; Hanoar Hatzioni:4; Ariel:4; Young Judaea:4; USY:4; Pirchei:4; Bnos:4; CTeen:5; Gordonia:5"},
+countries:{q:"Name a country with over 1,000 Jews living there today",
+ a:"Israel:1; USA|America|United States:1; UK|United Kingdom|Britain|England:1; France:2; Canada:2; Russia:2; Australia:2; Argentina:3; Germany:3; South Africa:3; Brazil:4; Ukraine:4; Hungary:4; Mexico:4; Belgium:4; Netherlands|Holland:4; Italy:4; Switzerland:4; Chile:5; Uruguay:5; Sweden:5; Turkey:5; Spain:5; Iran:5; Panama:5; Austria:5; Morocco:5; Poland:5; Romania:5; Belarus:6; Latvia:6; Denmark:6; Moldova:6; Venezuela:6; Kazakhstan:6; Czech Republic|Czechia:6; Greece:6; India:6; Ireland:6; Norway:6; Costa Rica:6; Colombia:6; Peru:6; Georgia:6; Uzbekistan:6; Azerbaijan:6; Lithuania:6; New Zealand:6; Bulgaria:6; Portugal:6"},
+finals:{q:"Name a Hebrew letter that has a final (sofit) form",
+ a:"Mem:2; Nun:2; Kaf|Chaf:3; Peh|Pei|Fei:3; Tzadi|Tsadi|Tzadik:3; Kamnefetz|Kamnepatz:6"},
+writers:{q:"Name a Jewish writer or poet (from 1800 onwards)", sur:true,
+ a:"Sholem Aleichem:1; Elie Wiesel:1; Anne Frank:2; Primo Levi:2; Philip Roth:2; Isaac Bashevis Singer:2; Franz Kafka:2; Chaim Potok:2; Amos Oz:2; Isaac Asimov:2; Saul Bellow:3; Herman Wouk:3; Leon Uris:3; Arthur Miller:3; Joseph Heller:3; JD Salinger:3; Allen Ginsberg:3; Judy Blume:3; Maurice Sendak:3; Howard Jacobson:3; David Grossman:3; Shai Agnon:3; Chaim Nachman Bialik:3; Yehuda Amichai:3; Art Spiegelman|Maus:3; Martin Buber:3; Jonathan Sacks:3; Shel Silverstein:4; AB Yehoshua:4; Etgar Keret:4; Rachel Bluwstein|Rachel the poetess:4; Natan Alterman:4; IL Peretz:4; Emma Lazarus:4; Gertrude Stein:4; Bernard Malamud:4; Michael Chabon:4; Jonathan Safran Foer:4; Paul Celan:4; Stefan Zweig:4; Hannah Arendt:4; Israel Zangwill:4; Tom Stoppard:4; Harold Pinter:4; Shaul Tchernichovsky:5; Mendele Mocher Sforim:5; Dorothy Parker:5; Cynthia Ozick:5; Nicole Krauss:5; Walter Benjamin:5; Chaim Grade:5; Naomi Ragen:5; Arnold Wesker:5; Linda Grant:5; Naomi Alderman:5; Anita Brookner:5; Nathanael West:6; Grace Paley:6; Bernice Rubens:6; Lionel Davidson:6"},
+shmuel:{q:"Name a person from the book of Shmuel (Samuel)",
+ a:"Shmuel|Samuel:1; Shaul|Saul:1; David:1; Chana|Hannah:1; Eli:1; Goliath:1; Yonatan|Jonathan:2; Yishai|Jesse:3; Elkanah:3; Peninah:3; Michal:3; Avigail:3; Batsheva:3; Natan|Nathan:3; Yoav|Joab:3; Avshalom|Absalom:3; Amnon:4; Tamar:4; Chofni|Pinchas:4; Agag:4; Avner|Abner:4; Uriah:4; Witch of Endor|Ein Dor:4; Merav:4; Nabal:4; Ish-boshet:5; Mefiboshet|Mephibosheth:5; Achitofel:5; Chushai|Hushai:5; Shimi:5; Doeg:5; Achimelech:5; Kish:5; Achish:5; Amasa:5; Avishai:5; Asahel:5; Evyatar|Abiathar:5; Tzadok|Zadok:5; Nachash:6; Ittai:6; Barzilai:6; Rizpah:6; Hiram:6; Ichabod|Ee Chavod:6"},
+synagogues:{q:"Name a famous synagogue anywhere in the world",
+ a:"Bevis Marks:2; Hurva|Hurva Synagogue:2; Altneuschul|Old New Synagogue:2; Great Synagogue of Jerusalem|Jerusalem Great Synagogue:3; Portuguese Synagogue|Esnoga:3; Touro Synagogue:3; Dohany Street|Dohany:3; Ben Ezra Synagogue:4; Ghriba|El Ghriba:4; Belz Great Synagogue:4; Great Synagogue of Rome|Tempio Maggiore:4; Temple Emanu-El|Emanu-El:4; Ramban Synagogue:4; Abuhav Synagogue:4; Ari Synagogue:4; Spanish Synagogue:4; Pinkas Synagogue:4; Eldridge Street:5; Kahal Zur Israel:5; Mikve Israel-Emanuel:5; Santa Maria la Blanca:5; El Transito|Samuel Halevi Synagogue:5; New Synagogue Berlin|Oranienburger Strasse:5; Lauderdale Road:5; Princes Road:5; New West End Synagogue:5; Manchester Jewish Museum:5; Paradesi Synagogue:6"},
+orders:{q:"Name one of the six orders (sedarim) of the Mishnah",
+ a:"Moed:3; Nashim:3; Nezikin:3; Zeraim:4; Kodashim:4; Taharot|Tohorot|Tahoros:4"},
+ushpizin:{q:"Name one of the seven Ushpizin (Sukkot guests)",
+ a:"Avraham|Abraham:1; Yitzchak|Isaac:2; Yaakov|Jacob:2; Moshe|Moses:2; Aharon|Aaron:3; Yosef|Joseph:3; David:3"},
+noahide:{q:"Name one of the seven Noahide laws",
+ a:"No idolatry|Idolatry|Idols:1; No murder|Murder|Killing:1; No stealing|Stealing|Theft:1; No blasphemy|Blasphemy|Cursing G-d:2; No forbidden relationships|Immorality|Adultery|Sexual immorality:2; Courts|Justice|Establish courts:3; Ever min hachai|Limb from a living animal|Limb of a live animal|Cruelty to animals:4"},
+kohenclothes:{q:"Name an item of the Kohen Gadol's clothing",
+ a:"Choshen|Breastplate:1; Ephod:1; Tzitz|Headplate|Golden plate:2; Mitznefet|Turban:2; Meil|Robe:2; Ketonet|Tunic:2; Avnet|Belt|Sash:2; Michnasayim|Trousers|Breeches:3; Bells|Paamonim:3; Urim Vetumim:4; Pomegranates|Rimonim:4; Shoham stones|Onyx stones:4; White garments|Bigdei lavan:4"},
+rescuers:{q:"Name someone who saved Jews during the Holocaust", sur:true,
+ a:"Oskar Schindler:1; Raoul Wallenberg:2; Nicholas Winton:2; Irena Sendler:3; Chiune Sugihara:3; Corrie ten Boom:3; Miep Gies:3; Frank Foley:4; Aristides de Sousa Mendes:4; Varian Fry:4; Bielski brothers|Tuvia Bielski:4; Solomon Schonfeld:4; Giorgio Perlasca:5; Andre Trocme|Le Chambon:5; Princess Alice:5; Jan Zwartendijk:5; Recha Freier:5; Hannah Szenes:5; Dimitar Peshev:6; Abdol Hossein Sardari:6"},
+principles:{q:"Name one of the Rambam's 13 Principles of Faith",
+ a:"G-d exists|Existence of G-d|Creator:1; G-d is one|Oneness|Unity:1; Moshiach|Mashiach|Messiah:1; Prophecy|Prophets:2; Moshe greatest prophet|Moshe:2; Torah from heaven|Torah from Sinai|Divine Torah:2; Resurrection|Techiat hameitim|Resurrection of the dead:2; G-d has no body|Incorporeal|No body:3; G-d is eternal|Eternal|First and last:3; G-d knows our thoughts|Omniscience|G-d knows everything:3; Reward and punishment:3; Pray only to G-d|Worship only G-d|Prayer:4; Torah will not change|Unchanging Torah|Immutability:4"},
+commentators:{q:"Name a commentator on the Chumash",
+ a:"Rashi:1; Ramban|Nachmanides:2; Ibn Ezra:2; Sforno|Seforno:3; Or Hachaim|Ohr Hachaim:3; Rashbam:3; Kli Yakar:3; Onkelos:3; Abarbanel|Abravanel:3; Baal Haturim:3; Malbim:4; Rabbeinu Bachya:4; Netziv|Haamek Davar:4; Rav Hirsch|Samson Raphael Hirsch:4; Gur Aryeh|Maharal:4; Targum Yonatan|Yonatan ben Uziel:4; Radak:4; Daat Zekenim:5; Chizkuni:5; Siftei Chachamim:5; Mizrachi:5; Meshech Chochma:5; Ralbag:5; Alshich:5; Torah Temimah:5; Meam Loez:5; Nechama Leibowitz:5; Shelah:5; Chatam Sofer:5; Sfat Emet:5; Cassuto:6; Shadal:6; Haketav Vehakabbalah:6; Ramchal:6; Akeidat Yitzchak:6; Tzror Hamor:6; Toldot Yitzchak:6"},
+kohanim:{q:"Name a person from Tanach or the Talmud who was a Kohen",
+ a:"Aharon|Aaron:1; Pinchas:2; Elazar:2; Eli:2; Ezra:2; Mattityahu:2; Yirmiyahu|Jeremiah:3; Yechezkel|Ezekiel:3; Shimon Hatzaddik:3; Rabbi Yishmael:3; Itamar:3; Nadav:3; Avihu:3; Yehoyada:4; Rabbi Tarfon:4; Rabbi Elazar ben Azariah:4; Tzadok|Zadok:4; Pashchur:5; Chilkiyahu|Hilkiah:5; Yehoshua ben Yehotzadak:5; Zecharia ben Yehoyada:5; Achimelech:5; Evyatar|Abiathar:5; Rabbi Chanina segan hakohanim:5; Rabbi Yose Hakohen:5; Yehoshua ben Gamla:6"},
+angels:{q:"Name an angel from Jewish tradition",
+ a:"Michael:1; Gavriel|Gabriel:1; Refael|Raphael:2; Uriel:2; Malach Hamavet|Angel of death:2; Metatron:3; Satan:3; Keruvim|Cherubim:3; Serafim|Seraphim:3; Sandalfon:4; Samael|Sammael:4; Raziel:5; Chayot:5; Ofanim:5; Azazel:5; Ishim:6; Erelim:6; Lailah:6; Dumah:6; Yofiel:6; Haniel:6"},
+sephardi:{q:"Name a Sephardi or Mizrachi custom",
+ a:"Henna|Hina:2; Mimouna:2; Kitniyot|Rice on Pesach:2; Simanim|Yehi ratzon|Rosh Hashanah seder:2; Selichot all Elul|Elul selichot:2; Torah standing|Tik|Hechal|Heichal:2; Zeved habat:2; Bakashot:3; Bibhilu|Seder plate over heads:3; Naming after living relatives:3; Hilula|Hillula:3; Ladino songs:3; Kissing hands:3; Tizkeh leshanim rabbot|Tizku leshanim rabbot:3; Shir Hashirim on Erev Shabbat:3; Dafina|Hamin|Adafina:3; Hamsa:3; Pitum Haketoret:3; Hagbaha before reading:3; Spring onions|Scallions:4; Visiting tombs of tzaddikim:4; Reading Zohar:4; Pizmonim:4; Kiseh Eliyahu:4; Sigd:4; Seharane:5; Siete cielos:5"},
+egyptians:{q:"Name an Egyptian from the Torah (or midrash)",
+ a:"Pharaoh|Paroh:1; Potifar|Potiphar:1; Chief butler|Cupbearer|Sar hamashkim:2; Chief baker|Baker|Sar haofim:2; Osnat|Asenath:3; Batya|Pharaohs daughter:3; Chartumim|Magicians:3; Potiphars wife|Mrs Potiphar|Zuleika:3; Poti-fera|Potiphera:4; Taskmasters|Nogsim:4; Hagar:4; Egyptian taskmaster:4; Bilaam:5; Yanes|Yambres|Jannes|Jambres:6; Iyov|Job:6"},
+specialshabbat:{q:"Name a special Shabbat in the Jewish year",
+ a:"Shabbat Shuva|Shuva|Shabbat Teshuva:2; Shabbat Hagadol|Hagadol:2; Shabbat Zachor|Zachor:2; Shabbat Shira|Shira:2; Shabbat Chazon|Chazon:3; Shabbat Nachamu|Nachamu:3; Shabbat Shekalim|Shekalim:3; Shabbat Chanukah:3; Shabbat Parah|Parah:4; Shabbat Hachodesh|Hachodesh:4; Shabbat Rosh Chodesh:4; Shabbat Mevarchim|Mevarchim:4; Shabbat Bereishit:4; Shabbat Chol Hamoed:5; Shabbat Chatan:5"},
+chassidic:{q:"Name a Chassidic dynasty or group",
+ a:"Chabad|Lubavitch:1; Satmar:1; Belz:2; Ger|Gur:2; Bobov:2; Vizhnitz|Viznitz:2; Breslov:2; Skver|Skvere|Squaredale:3; Sanz|Klausenburg:3; Munkacs|Munkatch:3; Karlin|Stolin:3; Spinka:4; Pupa|Puppa:4; Toldos Aharon:4; Slonim:4; Boyan:4; Sadigura:4; Ruzhin:4; Modzitz:4; Kretshnif:4; Tosh:4; Nadvorna:4; Boston|Bostoner:4; Lelov:5; Alexander:5; Amshinov:5; Biala:5; Novominsk:5; Kalov:5; Sighet:5; Rachmastrivka:5; Chernobyl|Tchernobyl:5; Kotzk:5; Shomer Emunim:5; Trisk:6; Koidinov:6; Zvhil:6; Sassov:6; Przysucha|Peshischa:6; Strikov:6; Radomsk:6"},
+womenmodern:{q:"Name a famous Jewish woman from the last 500 years", sur:true,
+ a:"Golda Meir:1; Anne Frank:1; Hannah Szenes|Hannah Senesh:2; Ruth Bader Ginsburg|RBG:2; Rosalind Franklin:2; Barbra Streisand:2; Emma Lazarus:3; Henrietta Szold:3; Sarah Schenirer:3; Lise Meitner:3; Amy Winehouse:3; Dona Gracia|Gracia Nasi|Gracia Mendes:4; Batsheva Kanievsky|Rebbetzin Kanievsky:4; Judith Montefiore:4; Chaya Mushka Schneerson|Rebbetzin Chaya Mushka:4; Sarah Aaronsohn:4; Rachel Bluwstein:4; Naomi Shemer:4; Esther Jungreis|Rebbetzin Jungreis:4; Nechama Leibowitz:4; Hannah Arendt:4; Gluckel of Hameln|Gluckel:5; Emma Goldman:5; Bella Abzug:5; Sarah Bernhardt:5; Lily Montagu:5; Regina Jonas:5; Manya Shochat:6"},
+prayerbooks:{q:"Name a Jewish prayer book or collection of prayers",
+ a:"Siddur:1; Machzor:2; Haggadah:2; Tehillim|Psalms:2; Selichot|Slichot:3; Kinot|Kinnos:3; Bencher|Birkon:3; Zemirot|Zmiros:3; Tikkun Leil Shavuot:4; Tikkun Klali:4; Maamadot:5; Hoshanot:5; Tefillah Zakah:5"},
+services:{q:"Name a prayer service",
+ a:"Shacharit|Shacharis:1; Mincha:1; Maariv|Arvit|Arvis:1; Musaf:1; Neilah:2; Kabbalat Shabbat:3; Selichot:3; Kol Nidre:3; Tikkun Chatzot:5"},
+tefillin:{q:"Name a part of tefillin",
+ a:"Shel yad|Hand tefillin|Arm tefillin:1; Shel rosh|Head tefillin:1; Retzuot|Straps:1; Batim|Boxes|Bayit:2; Parshiyot|Scrolls|Parchments:2; Shin:2; Kesher|Knot:2; Yud:3; Dalet|Daled:3; Titura|Base:3; Tefillin bag|Bag:3; Maabarta|Passage:4; Gid|Sinew|Stitches:4; Kadesh|Vehaya ki yeviacha|Vehaya im shamoa|Shema:4; Rabbeinu Tam|Rashi tefillin:4"},
+sofer:{q:"Name something used to write a Sefer Torah, tefillin or mezuzah",
+ a:"Klaf|Parchment:1; Ink|Dyo:2; Quill|Feather|Kulmus:2; Sofer|Scribe:2; Leather|Hide:2; Gid|Sinew:3; Atzei chaim|Rollers|Wood:3; Ruler|Sirtut|Lines:4; Gevil:5; Duchsustos:6"},
+peoplenames:{q:"Name a term for the Jewish people",
+ a:"Bnei Yisrael|Children of Israel|Am Yisrael:1; Hebrews|Ivrim:1; Israelites:1; Jews|Yehudim:1; Am Hanivchar|Chosen people|Am segulah:2; Shevatim|Tribes:2; Klal Yisrael:2; Am Hasefer|People of the book:2; Beit Yisrael|House of Israel:2; Yidden|Yid:2; Yeshurun:3; Beit Yaakov|House of Jacob:3; Goy kadosh|Holy nation|Am kadosh:3; Bnei Avraham:4; Am kshei oref|Stiff-necked people:4; Mamlechet kohanim|Kingdom of priests:4; Bnei Tzion|Children of Zion:4; Knesset Yisrael:4; Bnei Brit:5; Tzon|Flock:5; Rachamanim bnei rachamanim:5; Ephraim:6"},
+graves:{q:"Name a grave or tomb that Jews visit",
+ a:"Kever Rachel|Rachels Tomb:1; Mearat Hamachpela|Cave of the Patriarchs|Machpela:1; Meron|Rashbi:1; Kever Yosef|Josephs Tomb:2; Kever David|King Davids Tomb:2; Rambams tomb|Rambam:2; Rabbi Meir Baal Haness:2; Uman|Rebbe Nachman:2; The Ohel|Lubavitcher Rebbes Ohel:2; Baba Sali|Netivot:3; Arizal|Tzfat cemetery:3; Kever Shmuel|Samuels tomb:3; Amuka|Yonatan ben Uziel:3; Mount of Olives|Har Hazeitim:3; Rabbi Yosef Karo:4; Shimon Hatzaddik:4; Choni Hamaagel:4; Rabbi Akiva:4; Lizhensk|Rebbe Elimelech:4; Hillel and Shammai:4; Kever Ezra|Ezras tomb:5; Kever Yechezkel|Ezekiels tomb:5; Daniels tomb:5; Esther and Mordechai|Hamadan:5; Timnat Serach|Yehoshua:5; Or Hachaim|Rabbi Chaim ben Attar:5; Nachum|Alqosh:6; Kever Miriam:6"},
+korbanot:{q:"Name a type of korban (offering) in the Beit Hamikdash",
+ a:"Korban Pesach|Paschal lamb|Pesach offering:1; Olah|Burnt offering:2; Chatat|Sin offering:2; Mincha|Meal offering:2; Asham|Guilt offering:3; Shelamim|Peace offering:3; Tamid|Daily offering:3; Ketoret|Incense:3; Bikkurim|First fruits:3; Todah|Thanksgiving offering:4; Musaf:4; Omer:4; Para aduma|Red heifer:4; Seir hamishtaleach|Scapegoat|Azazel:4; Shtei halechem|Two loaves:5; Nesachim|Libations:5; Chagigah:5; Bechor|Firstborn animal:5; Lechem hapanim|Showbread:5; Olah veyored|Sliding scale:6; Eglah arufah:6; Maaser beheimah|Animal tithe:6"},
+rivers:{q:"Name a river, sea or body of water in Tanach",
+ a:"Jordan|Yarden:1; Nile|Yeor:1; Red Sea|Yam Suf:1; Euphrates|Prat:2; Dead Sea|Yam Hamelach:2; Kinneret|Sea of Galilee:2; Mediterranean|Yam Hagadol|Great Sea:2; Tigris|Chidekel:3; Yabbok|Jabbok:3; Pishon:4; Gichon|Gihon:4; Kishon:4; Arnon:4; Marah:4; Kidron:4; Mei Meriva|Meriva:4; Miriams well:4; Chevar|Chebar|Kevar:5; Shiloach|Siloam:5; Ahava:6; Amana|Abana:6; Pharpar:6; Ulai:6; Gozan|Habor:6"},
+maccabees:{q:"Name one of the Maccabee family",
+ a:"Yehuda|Judah|Yehuda Hamaccabi:1; Mattityahu|Mattathias:2; Shimon|Simon:3; Yonatan|Jonathan:3; Elazar|Eleazar:4; Yochanan|John:4"},
+philosophers:{q:"Name a Jewish philosopher or thinker", sur:true,
+ a:"Rambam|Maimonides:1; Baruch Spinoza:2; Martin Buber:2; Moses Mendelssohn:2; Jonathan Sacks:2; Philo|Philo of Alexandria:3; Yehuda Halevi:3; Saadia Gaon:3; Emmanuel Levinas:3; Hannah Arendt:3; Abraham Joshua Heschel:3; Joseph Soloveitchik:3; Rav Kook|Abraham Isaac Kook:3; Franz Rosenzweig:4; Hermann Cohen:4; Maharal:4; Yeshayahu Leibowitz:4; Mordecai Kaplan:4; Isaiah Berlin:4; Jacques Derrida:4; Henri Bergson:4; Ramchal:4; Abarbanel:4; Chasdai Crescas:5; Gersonides|Ralbag:5; Solomon ibn Gabirol:5; Bachya ibn Pakuda:5; Eliezer Berkovits:5; Emil Fackenheim:5; Walter Benjamin:5; Leo Strauss:5; Yosef Albo:5"},
+martyrs:{q:"Name one of the Ten Martyrs (Asara Harugei Malchut)",
+ a:"Rabbi Akiva:1; Rabbi Chanina ben Teradyon:2; Rabbi Yishmael|Rabbi Yishmael Kohen Gadol:2; Rabban Shimon ben Gamliel:3; Rabbi Yehuda ben Bava:3; Rabbi Elazar ben Shamua:4; Rabbi Chutzpit|Chutzpit Hameturgeman:4; Rabbi Yeshevav|Yeshevav Hasofer:5; Rabbi Chanina ben Chachinai:5; Rabbi Yehuda ben Dama:5"},
+refuge:{q:"Name one of the six cities of refuge",
+ a:"Chevron|Hebron:3; Shechem:4; Golan:4; Kedesh:5; Ramot Gilad|Ramoth Gilead:5; Betzer|Bezer:6"},
+spies:{q:"Name one of the twelve spies sent by Moshe",
+ a:"Yehoshua|Joshua|Hoshea:1; Kalev|Caleb:1; Shammua:5; Shafat:5; Yigal|Igal:5; Palti:5; Gaddiel:6; Gaddi:6; Ammiel:6; Setur|Sethur:6; Nachbi|Nahbi:6; Geuel:6"},
+davidsons:{q:"Name a son of King David",
+ a:"Shlomo|Solomon:1; Avshalom|Absalom:2; Amnon:3; Adoniyahu|Adonijah:3; Kilav|Chileav|Daniel:4; Natan|Nathan:4; Shefatiah:5; Ithream:5; Shammua:6; Shovav:6; Yivchar:6; Elishua:6; Nefeg:6; Yafia:6; Elishama:6; Elyada:6; Elifelet:6"},
+eymitzvot:{q:"Name a mitzvah that applies only in Eretz Yisrael",
+ a:"Shemitah|Shmita:1; Terumot|Terumah:2; Maaserot|Maaser|Tithes:2; Bikkurim|First fruits:3; Orlah:3; Yovel|Jubilee:3; Peah|Corners of the field:3; Leket|Gleanings:4; Shikchah|Forgotten sheaves:4; Kilayim|Mixed species:4; Maaser sheni|Maaser ani:4; Aliyah laregel|Pilgrimage:4; Settling the land|Yishuv Eretz Yisrael:4; Neta revai|Kerem revai:5; Hakhel:5; Challah:5; Chadash:6"},
+talmud:{q:"Name a Talmud word or phrase used in learning",
+ a:"Gemara:1; Teiku|Taiku:1; Kal vachomer:2; Kushya|Kasha:2; Terutz|Teretz:2; Ipcha mistabra:2; Machloket|Machlokes:2; Halacha:2; Mishnah:2; Shakla vetarya:3; Mai taama:3; Shema mina|Shma mina:3; Braita|Baraita:3; Hava amina:3; Svara:3; Davka:3; Lechatchila:3; Nafka mina|Mai nafka mina:3; Tanya:4; Tana kamma:4; Hilchata:4; Maskana:4; Ika deamri:4; Lo kashya:4; Pshita:4; Gezeira shava:4; Tzarich iyun:4; Aderaba:4; Bediavad:4; Afilu:4; Ta shma:4; Binyan av:5; Hekesh:5; Kim li:5; Stam:5; Kol shekein:5; Mistama:5; Dilma:5; Kegon:5; Hachi nami:5; Amar mar:5; Mai beinayhu:5"},
+mishnehtorah:{q:"Name one of the 14 books of the Rambam's Mishneh Torah",
+ a:"Sefer Hamada|Mada|Madda:3; Shoftim:4; Ahavah:4; Zmanim:4; Nashim:4; Kedushah:4; Haflaah:5; Zeraim:5; Avodah:5; Korbanot:5; Taharah:5; Nezikin:5; Kinyan:5; Mishpatim:5"},
+firstverse:{q:"Name a word in the first verse of the Torah",
+ a:"Bereishit|Bereshit|Bereishis:1; Elokim|Elohim:1; Bara:2; Hashamayim|Shamayim:2; Haaretz|Aretz:2; Et:3; Veet|Ve et:4"},
+choshen:{q:"Name a stone on the Kohen Gadol's breastplate (Choshen)",
+ a:"Yahalom|Diamond:2; Sapir|Sapphire|Lapis:2; Odem|Ruby|Carnelian:2; Bareket|Emerald:2; Pitdah|Topaz:3; Shoham|Onyx:3; Achlamah|Amethyst:3; Shvo|Agate:3; Yashpeh|Jasper:3; Nofech|Turquoise:4; Leshem|Jacinth:4; Tarshish|Beryl|Chrysolite:4"},
+treiasar:{q:"Name one of the Trei Asar (Twelve Minor Prophets)",
+ a:"Yonah|Jonah:1; Hoshea|Hosea:2; Amos:2; Yoel|Joel:3; Ovadiah|Obadiah:3; Michah|Micah:3; Zechariah:3; Malachi:3; Nachum|Nahum:4; Chavakuk|Habakkuk:4; Tzefaniah|Zephaniah:4; Chaggai|Haggai:4"},
+trope:{q:"Name a Torah reading trope (cantillation) note",
+ a:"Etnachta|Atnach:1; Sof pasuk|Silluk:1; Zakef katon|Zakef:2; Tipcha|Tarcha:2; Munach:2; Mercha|Maarich:2; Pashta:2; Revii|Revia:3; Tevir:3; Geresh:3; Segol|Segolta:3; Shalshelet:3; Kadma:3; Mahpach:3; Darga:4; Gershayim:4; Pazer:4; Telisha gedola|Telisha ketana|Telisha:4; Zarka:4; Azla:4; Zakef gadol:4; Yetiv:5; Munach legarmeh:5; Karne parah:6; Yerach ben yomo:6; Pesik:6"},
+kaddish:{q:"Name a type of Kaddish",
+ a:"Kaddish Yatom|Mourners Kaddish:1; Chatzi Kaddish|Half Kaddish:2; Kaddish Shalem|Full Kaddish:2; Kaddish Derabbanan|Rabbis Kaddish:3; Kaddish Titkabal|Titkabal:4; Kaddish Leitchadata|Burial Kaddish|Kaddish Hagadol:5"},
+sefirot:{q:"Name one of the ten Sefirot (Kabbalah)",
+ a:"Chesed:2; Gevurah|Gevura:2; Chochmah|Chochma:2; Tiferet|Tiferes:3; Binah|Bina:3; Malchut|Malchus:3; Netzach:4; Hod:4; Yesod:4; Keter|Kesser:4; Daat:5"},
+philistine:{q:"Name one of the five main cities of the Pelishtim (Philistines)",
+ a:"Gaza|Aza|Azza:3; Ashdod:3; Ashkelon:3; Gat|Gath:4; Ekron:5"},
+mazalot:{q:"Name one of the 12 mazalot (signs) linked to the Hebrew months",
+ a:"Taleh|Aries:3; Shor|Taurus:3; Teomim|Gemini:3; Sartan|Cancer:3; Aryeh|Leo:3; Betulah|Virgo:3; Moznayim|Libra:3; Akrav|Scorpio:3; Dagim|Pisces:3; Keshet|Sagittarius:4; Gedi|Capricorn:4; Dli|Aquarius:4"},
+instruments:{q:"Name a musical instrument mentioned in Tanach",
+ a:"Kinor|Harp|Lyre:1; Shofar:1; Chatzotzra|Trumpet|Chatzotzrot:1; Tof|Drum|Timbrel|Tambourine:2; Nevel|Lute|Psaltery:3; Ugav|Pipe:3; Tziltzelim|Cymbals|Metziltayim:3; Chalil|Flute:3; Keren|Horn:3; Paamonim|Bells:4; Minim:5; Menaanim|Sistrum:5; Shalishim:6; Asor|Ten-stringed:6; Gitit:6"},
+musicgenres:{q:"Name a style or tradition of Jewish music",
+ a:"Klezmer:1; Chazzanut|Cantorial music|Chazanut:2; Niggun|Nigun:2; Zemirot:2; Piyyut|Piyutim:3; Mizrahi music|Mizrachi:3; Chassidic music|Hasidic music:3; A cappella|Acapella:3; Hora:3; Nusach:3; Trop|Cantillation|Taamim:3; Ladino songs|Romanceros:4; Pizmonim|Pizmon:4; Shirei Eretz Yisrael:4; Jewish rock:4; Badchanut:4; Simcha music|Wedding music:4; Bakashot:5; Diwan|Yemenite songs:5; Freilach|Freylekhs:5; Doina:5; Bulgar:5"},
+history:{q:"Name an event from Jewish history",
+ a:"Yetziat Mitzrayim|Exodus:1; Holocaust|Shoah:1; Destruction of the Temple|Churban:1; Expulsion from Spain|Spanish Inquisition|Inquisition:1; Matan Torah|Giving of the Torah:1; Six Day War:1; Founding of Israel|1948|War of Independence:1; Chanukah miracle|Maccabean revolt:2; Purim story:2; Babylonian exile|Galut Bavel:2; Yom Kippur War:2; Entebbe|Operation Entebbe:2; Masada:2; Bar Kochba revolt|Bar Kochba:2; Balfour Declaration:2; Kristallnacht:2; Splitting of the sea:2; Golden calf:2; Tower of Babel:2; Flood|Mabul:2; Dreyfus Affair:3; Warsaw Ghetto Uprising:3; Operation Solomon|Operation Moses:3; Expulsion from England:3; First Zionist Congress|Zionist Congress:3; Pogroms:3; October 7:3; Akeidah:3; Readmission to England|Resettlement:4; Chmielnicki massacres|Tach vetat:4; Crusades:4; Blood libel:4; Kishinev pogrom:4; Shivat Tzion|Return to Zion|Cyrus Declaration:4; Writing of the Mishnah:4; Yavneh|Sanhedrin at Yavneh:4; Conquest of Canaan:4; Sale of Yosef:4; Munich massacre:4; Expulsion from Portugal:5; Operation Magic Carpet|On Wings of Eagles:5; Exodus 1947:5; Damascus Affair:6; Mortara case:6; Altalena:6"},
+exiles:{q:"Name one of the four exiles (Arba Galuyot)",
+ a:"Bavel|Babylon:2; Yavan|Greece:3; Edom|Rome:3; Paras|Madai|Persia|Media|Persia and Media:3"},
+longlived:{q:"Name a person in Tanach who lived over 900 years",
+ a:"Metushelach|Methuselah:2; Adam:3; Noach|Noah:3; Shet|Seth:4; Yered|Jared:5; Enosh:5; Kenan:5"}
+
+};
+
+/* =====================================================================
+   THE 30 DAYS — 5 questions each (ids from the list above)
+   ===================================================================== */
+const DAY_PLAN = [
+  /* The Shallows */
+  ["old1","old2","creation","shabbat","landmarks"],
+  ["old3","chanukah","noach","numbers","greetings"],
+  ["old4","avraham","purim","colours","yiddish"],
+  ["old5","yosef","lifecycle","family","uk"],
+  ["old6","moshe","wedding","days","songs"],
+  ["old7","women","rhyk","fish","barmitzvah"],
+  /* The Reef */
+  ["old8","tencom","sukkot","foodheb","old12"],
+  ["old9","avot","shavuot","animalsheb","old14"],
+  ["old10","eden","tubishvat","nature","mammals"],
+  ["old11","megillot","pesachprep","school","inventions"],
+  ["david","yonah","lagbaomer","headcover","breads"],
+  ["dailymitzvot","kotel","brachot","species","tishrei"],
+  /* Open Sea */
+  ["old13","old15","tishabav","symbols","kohensurnames"],
+  ["places","miracles","kashrut","slang","presidents"],
+  ["old17","old18","godnames","titles","musicians"],
+  ["old16","objects","torahholidays","rabbinicholidays","british"],
+  ["moshefamily","villains","shlomo","brit","institutions"],
+  ["mountains","parashanames","tzedakah","youth","countries"],
+  /* The Deep */
+  ["old19","old20","old21","finals","writers"],
+  ["old22","old23","old24","shmuel","synagogues"],
+  ["orders","ushpizin","noahide","kohenclothes","rescuers"],
+  ["principles","commentators","kohanim","angels","sephardi"],
+  ["egyptians","specialshabbat","chassidic","womenmodern","prayerbooks"],
+  ["services","tefillin","sofer","peoplenames","graves"],
+  /* The Abyss */
+  ["old25","old26","old27","old28","old29"],
+  ["old30","korbanot","rivers","maccabees","philosophers"],
+  ["martyrs","refuge","spies","davidsons","eymitzvot"],
+  ["talmud","mishnehtorah","firstverse","choshen","treiasar"],
+  ["trope","kaddish","sefirot","philistine","mazalot"],
+  ["instruments","musicgenres","history","exiles","longlived"]
 ];
 
 /* =====================================================================
@@ -312,7 +596,7 @@ const LEVELS = [
    ===================================================================== */
 const PREFIXES = ["the","a","an","rabbi","rav","rebbe","reb","king","queen","parashat","parshat","parshas","parsha","parasha","sefer","masechet","masechta","tractate","book","of","megillat","megilat","tribe","mount","haham","sir","lord"];
 function norm(s){
-  let x = s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
+  let x = s.toLowerCase().replace(/g-d/g,"god").normalize("NFD").replace(/[̀-ͯ]/g,"")
     .replace(/&/g," and ").replace(/[-_/.'’`]/g," ").replace(/[^a-z0-9 ]/g,"")
     .replace(/\s+/g," ").trim();
   let changed = true;
@@ -345,27 +629,25 @@ function lev(a,b,max){
   return prev[b.length];
 }
 
-function parseLevel(L){
-  return L.a.split(";").map(s=>s.trim()).filter(Boolean).map(s=>{
+function parseQ(Q){
+  return Q.a.split(";").map(s=>s.trim()).filter(Boolean).map(s=>{
     const k = s.lastIndexOf(":");
     let names = s.slice(0,k).split("|").map(x=>x.trim());
     const extra = [];
-    if(L.sur) names.forEach(nm=>{ const w=nm.split(" "); if(w.length>1) extra.push(w[w.length-1]); });
+    if(Q.sur) names.forEach(nm=>{ const w=nm.split(" "); if(w.length>1) extra.push(w[w.length-1]); });
     const keys = [...new Set([...names,...extra].map(norm))].filter(Boolean);
     return {label:names[0], alt:names.slice(1), tier:+s.slice(k+1), keys};
   });
 }
-LEVELS.forEach(L=>L.answers=parseLevel(L));
+for(const id in QS){ QS[id].id=id; QS[id].answers=parseQ(QS[id]); }
 
 function findAnswer(raw, answers){
   const r = raw.trim(); if(!r) return -1;
   const cands = [norm(r)];
   if(/es$/i.test(r)) cands.push(norm(r.slice(0,-2)));
   if(/s$/i.test(r))  cands.push(norm(r.slice(0,-1)));
-  // 1. exact
   for(const c of cands) for(let i=0;i<answers.length;i++)
     for(const k of answers[i].keys) if(k===c || ts(k)===ts(c)) return i;
-  // 2. close spelling
   let best=-1, bestD=99;
   for(const c of cands) for(let i=0;i<answers.length;i++) for(const k of answers[i].keys){
     const L=k.length, th = L>=13?3 : L>=8?2 : L>=5?1 : 0;
@@ -374,7 +656,6 @@ function findAnswer(raw, answers){
     if(d<=th && d<bestD){bestD=d; best=i;}
   }
   if(best>=0) return best;
-  // 3. answer hidden inside a longer phrase ("the tribe of Judah")
   let bestLen=0;
   for(const c of cands) if(c.length>=4) for(let i=0;i<answers.length;i++) for(const k of answers[i].keys)
     if(k.length>=4 && c.includes(k) && k.length>bestLen){bestLen=k.length; best=i;}
@@ -382,38 +663,39 @@ function findAnswer(raw, answers){
 }
 
 /* =====================================================================
-   SAVE DATA
+   SAVE DATA (kept on this device only)
    ===================================================================== */
-const KEY = "mazillion.v1";
-let save = {levels:{}, timer:25, muted:false, celebrated:false};
+const KEY = "mazillion.v2";
+let save = {days:{}, found:{}, progs:{}, timer:25, muted:false, celebrated:false};
 try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s) save = Object.assign(save,s); }catch(e){}
 function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(save)); }catch(e){} }
-const rec = i => save.levels[i] || (save.levels[i] = {best:0, tier:0, found:[], fails:0, passed:false});
-const starsFor = tier => tier>=5?3 : tier>=3?2 : tier>=1?1 : 0;
-/* ONE NEW LEVEL PER DAY: a level opens the day AFTER the one before it was passed.
-   Add ?test to the web address to skip the daily wait (for checking levels). */
+const drec = d => save.days[d] || (save.days[d] = {best:0, passed:false});
+
+/* ONE NEW DAY AT A TIME: a day opens the day AFTER the one before it was finished.
+   Add ?test to the web address to skip the daily wait (for checking). */
 const TEST = /[?&]test\b/.test(location.search);
 const today = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
-const unlocked = i => {
-  if(i===0) return true;
-  const p = save.levels[i-1];
+const unlocked = d => {
+  if(d===0) return true;
+  const p = save.days[d-1];
   if(!p || !p.passed) return false;
-  if(save.levels[i] && save.levels[i].tried) return true;   // already started it on its day
+  if(save.days[d] && save.days[d].started) return true;
   return TEST || p.passedOn !== today();
 };
-const waitingForTomorrow = i => i>0 && i<30 && save.levels[i-1] && save.levels[i-1].passed && !unlocked(i);
+const waitingForTomorrow = d => d>0 && d<NUM_DAYS && save.days[d-1] && save.days[d-1].passed && !unlocked(d);
 function untilMidnight(){
   const n=new Date(), m=new Date(n); m.setHours(24,0,0,0);
   const mins=Math.ceil((m-n)/60000), h=Math.floor(mins/60);
   return h ? `${h}h ${mins%60}m` : `${mins}m`;
 }
-function tomorrowHTML(i){ return `<b>🌙 Level ${i+1} opens tomorrow</b>Come back in ${untilMidnight()} for your next dive (${(i+1)*10}m down!). Meanwhile, replay any level to hunt for rarer answers.`; }
+function tomorrowHTML(d){ return `<b>🌙 Day ${d+1} opens tomorrow</b>Come back in ${untilMidnight()} for 5 new questions (${(d+1)*10}m down!). Meanwhile, replay any day to hunt for rarer answers.`; }
 
 function updateTotals(){
   let st=0, pts=0;
-  for(const k in save.levels){ st+=starsFor(save.levels[k].tier); pts+=save.levels[k].best; }
+  for(const k in save.days){ st+=starsFor(save.days[k]); pts+=save.days[k].best||0; }
   $("totals").textContent = `⭐ ${st}/90 · ${pts} pts`;
 }
+function starsFor(r){ return r && r.passed ? starsForTotal(r.best||0) : 0; }
 
 /* =====================================================================
    HELPERS: DOM, SOUND, ART
@@ -421,6 +703,7 @@ function updateTotals(){
 const $ = id => document.getElementById(id);
 function show(id){ ["home","map","play","result"].forEach(s=>$(s).classList.toggle("hidden",s!==id)); window.scrollTo(0,0); }
 function setSea(zone){ document.body.style.background = ZONES[zone].bg; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
 let actx=null;
 function beep(freqs, dur=0.12, type="sine", vol=0.15){
@@ -438,10 +721,10 @@ const sfx = {
   wrong:()=>beep([220,180],0.1,"square",0.07),
   win:(tier)=>beep([523,659,784,1047].slice(0,Math.min(4,1+Math.ceil(tier/2))).concat(tier>=6?[1319]:[]),0.11,"triangle",0.16),
   fail:()=>beep([392,330,262],0.16,"triangle",0.12),
-  tick:()=>beep([880],0.04,"square",0.04)
+  tick:()=>beep([880],0.04,"square",0.04),
+  done:()=>beep([523,659,784,1047,1319],0.12,"triangle",0.16)
 };
 
-// Our little fish mascot, Dagi (size/colour vary by tier)
 function fish(colour="#ffd166", w=130, extra=""){
   return `<svg viewBox="0 0 160 110" width="${w}" ${extra} aria-hidden="true">
     <path d="M118 55 L152 28 Q146 55 152 82 Z" fill="${colour}" stroke="#152a63" stroke-width="4" stroke-linejoin="round"/>
@@ -455,7 +738,6 @@ function fish(colour="#ffd166", w=130, extra=""){
   </svg>`;
 }
 
-/* Bubbles in the background */
 (function(){
   const b=$("bubbles");
   for(let i=0;i<16;i++){
@@ -465,7 +747,6 @@ function fish(colour="#ffd166", w=130, extra=""){
   }
 })();
 
-/* Confetti (gold & white bubbles) */
 function confetti(n=120){
   const c=$("confetti"), ctx=c.getContext("2d");
   c.width=innerWidth; c.height=innerHeight;
@@ -491,7 +772,7 @@ $("mapHome").onclick = ()=>{ setSea(0); show("home"); };
 let resetArmed=false;
 $("resetBtn").onclick = ()=>{
   if(!resetArmed){ resetArmed=true; $("resetBtn").textContent="Tap again to wipe all progress"; setTimeout(()=>{resetArmed=false;$("resetBtn").textContent="Reset progress";},4000); return; }
-  save.levels={}; save.celebrated=false; persist(); updateTotals(); resetArmed=false; $("resetBtn").textContent="Progress reset ✓";
+  save.days={}; save.found={}; save.progs={}; save.celebrated=false; persist(); updateTotals(); resetArmed=false; $("resetBtn").textContent="Progress reset ✓";
 };
 $("muteBtn").onclick = ()=>{ save.muted=!save.muted; persist(); $("muteBtn").textContent=save.muted?"🔇":"🔊"; };
 $("muteBtn").textContent = save.muted?"🔇":"🔊";
@@ -500,47 +781,63 @@ $("muteBtn").textContent = save.muted?"🔇":"🔊";
    MAP
    ===================================================================== */
 function openMap(){
-  stopTimer();
+  stopTimer(); playing=false;
   let html="", nextIdx=-1;
-  for(let i=0;i<30;i++) if(unlocked(i) && !rec(i).passed){ nextIdx=i; break; }
+  for(let i=0;i<NUM_DAYS;i++) if(unlocked(i) && !drec(i).passed){ nextIdx=i; break; }
   ZONES.forEach((z,zi)=>{
-    html += `<div class="zone"><h2>${z.n}</h2><p>${z.d} · ${zi*60+10}–${zi*60+60}m down</p></div><div class="grid">`;
+    html += `<div class="zone"><h2>${z.n}</h2><p>${z.d} · Days ${zi*6+1}–${zi*6+6}</p></div><div class="grid">`;
     for(let i=zi*6;i<zi*6+6;i++){
-      const r=save.levels[i], open=unlocked(i), s=r?starsFor(r.tier):0;
-      html += open
-        ? `<button class="lvl ${i===nextIdx?"next":""}" data-i="${i}"><div class="n">${i+1}</div><div class="d">${(i+1)*10}m</div><div class="st">${"★".repeat(s)}${"☆".repeat(3-s)}</div></button>`
+      const r=save.days[i], s=starsFor(r);
+      const pg = save.progs[i], inProg = pg && pg.results.length>0;
+      html += unlocked(i)
+        ? `<button class="lvl ${i===nextIdx?"next":""}" data-i="${i}"><div class="n">${i+1}</div><div class="d">${inProg?`Q${pg&&pg.results.length+1} of 5`:`Day ${i+1}`}</div><div class="st">${"★".repeat(s)}${"☆".repeat(3-s)}</div></button>`
         : waitingForTomorrow(i) ? `<div class="lvl locked"><div class="n">🌙</div><div class="d">tomorrow</div></div>`
-        : `<div class="lvl locked"><div class="n">🔒</div><div class="d">${(i+1)*10}m</div></div>`;
+        : `<div class="lvl locked"><div class="n">🔒</div><div class="d">Day ${i+1}</div></div>`;
     }
     html += `</div>`;
   });
   $("mapZones").innerHTML = html;
-  $("mapZones").querySelectorAll("button.lvl").forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));
-  const done = LEVELS.every((_,i)=>save.levels[i] && save.levels[i].passed);
-  let waitIdx=-1; for(let i=1;i<30;i++) if(waitingForTomorrow(i)){ waitIdx=i; break; }
+  $("mapZones").querySelectorAll("button.lvl").forEach(b=>b.onclick=()=>startDay(+b.dataset.i));
+  let waitIdx=-1; for(let i=1;i<NUM_DAYS;i++) if(waitingForTomorrow(i)){ waitIdx=i; break; }
   $("tomorrowMap").classList.toggle("hidden", waitIdx<0);
   if(waitIdx>=0) $("tomorrowMap").innerHTML = tomorrowHTML(waitIdx);
+  const done = DAY_PLAN.every((_,i)=>save.days[i] && save.days[i].passed);
   $("allDone").classList.toggle("hidden",!done);
-  setSea(nextIdx>=0 ? Math.floor(nextIdx/6) : 4);
-  show("map");
-  updateTotals();
-  if(nextIdx>=6){ const el=$("mapZones").querySelector(".lvl.next"); if(el) setTimeout(()=>el.scrollIntoView({block:"center",behavior:"smooth"}),100); }
+  setSea(nextIdx>=0 ? Math.floor(nextIdx/6) : waitIdx>=0 ? Math.floor((waitIdx-1)/6) : 4);
+  show("map"); updateTotals();
+  const el=$("mapZones").querySelector(".lvl.next"); if(el && nextIdx>=6) setTimeout(()=>el.scrollIntoView({block:"center",behavior:"smooth"}),100);
 }
 
 /* =====================================================================
-   PLAY
+   PLAY — a day is 5 questions in a row
    ===================================================================== */
-let cur=0, tried=[], timerId=null, tStart=0, tLen=0, lastSec=-1, playing=false;
+let day=0, qi=0, tried=[], timerId=null, tStart=0, tLen=0, lastSec=-1, playing=false;
+const curQ = () => QS[DAY_PLAN[day][qi]];
 
-function startLevel(i){
-  if(!unlocked(i)){ openMap(); return; }
-  cur=i; tried=[]; playing=true;
-  if(!rec(i).tried){ rec(i).tried=true; persist(); }
-  const z=Math.floor(i/6);
+function startDay(d){
+  if(!unlocked(d)){ openMap(); return; }
+  day=d;
+  if(!drec(d).started){ drec(d).started=true; }
+  if(!save.progs[d]) save.progs[d] = {results:[]};
+  persist();
+  qi = save.progs[d].results.length;
+  if(qi>=PER_DAY){ finishDay(); return; }
+  startQuestion();
+}
+
+function startQuestion(){
+  tried=[]; playing=true;
+  const z=Math.floor(day/6), Q=curQ();
   setSea(z);
-  $("pLevel").textContent = `Level ${i+1}`;
-  $("pZone").textContent = `${ZONES[z].n} · ${(i+1)*10}m`;
-  $("pQuestion").textContent = LEVELS[i].q;
+  $("pLevel").textContent = `Day ${day+1}`;
+  $("pZone").textContent = `${ZONES[z].n} · ${(day+1)*10}m`;
+  $("pDots").innerHTML = Array.from({length:PER_DAY},(_,i)=>{
+    const r=save.progs[day].results[i];
+    const col = r ? (r.tier?TIERS[r.tier].c:"#e0475b") : i===qi ? "#fff" : "rgba(255,255,255,.25)";
+    return `<i style="background:${col}${i===qi?";outline:2px solid #ffd166":""}"></i>`;
+  }).join("");
+  $("pCount").textContent = `Question ${qi+1} of ${PER_DAY}`;
+  $("pQuestion").textContent = Q.q;
   $("feedback").textContent = ""; $("tried").innerHTML="";
   $("answerInput").value = "";
   show("play");
@@ -561,7 +858,7 @@ function startTimer(){
     bar.style.background = frac>.5 ? "#2a9d8f" : frac>.2 ? "#f4a259" : "#e0475b";
     const sec=Math.ceil(left/1000);
     if(sec<=5 && sec!==lastSec && sec>0){ sfx.tick(); lastSec=sec; }
-    if(left<=0){ timeUp(); return; }
+    if(left<=0){ answered(-1); return; }
     timerId=requestAnimationFrame(loop);
   })(tStart);
 }
@@ -572,9 +869,8 @@ $("answerForm").onsubmit = e=>{
   if(!playing) return;
   const inp=$("answerInput"), raw=inp.value.trim();
   if(!raw) return;
-  const idx = findAnswer(raw, LEVELS[cur].answers);
-  if(idx>=0){ success(idx, raw); return; }
-  // wrong
+  const idx = findAnswer(raw, curQ().answers);
+  if(idx>=0){ answered(idx); return; }
   sfx.wrong();
   if(!tried.includes(raw)) tried.push(raw);
   $("feedback").textContent = "Not on the list — try another!";
@@ -582,111 +878,106 @@ $("answerForm").onsubmit = e=>{
   inp.classList.remove("shake"); void inp.offsetWidth; inp.classList.add("shake");
   inp.value=""; inp.focus();
 };
-$("giveUpBtn").onclick = ()=>{ if(playing) timeUp(true); };
-$("quitBtn").onclick = ()=>{ playing=false; openMap(); };
+$("giveUpBtn").onclick = ()=>{ if(playing) answered(-1, true); };
+$("quitBtn").onclick = ()=>{ openMap(); };
 
-function esc(s){ return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-
-/* =====================================================================
-   RESULTS
-   ===================================================================== */
-function success(idx, raw){
+/* One question answered (idx = answer index, or -1 for time up / skipped) */
+function answered(idx, skipped=false){
   playing=false; stopTimer();
-  const L=LEVELS[cur], ans=L.answers[idx], T=TIERS[ans.tier], r=rec(cur);
-  const isNew = !r.found.includes(idx);
-  const improved = T.p > r.best;
-  if(isNew) r.found.push(idx);
-  if(!r.passed) r.passedOn = today();
-  r.best=Math.max(r.best,T.p); r.tier=Math.max(r.tier,ans.tier); r.passed=true;
-  persist(); updateTotals();
-  sfx.win(ans.tier);
-  if(ans.tier>=5) confetti(ans.tier===6?180:90);
+  const Q=curQ(), ans = idx>=0 ? Q.answers[idx] : null;
+  const tier = ans ? ans.tier : 0, pts = ans ? TIERS[tier].p : 0;
+  let isNew=false;
+  if(ans){
+    const f = save.found[Q.id] || (save.found[Q.id]=[]);
+    if(!f.includes(idx)){ f.push(idx); isNew=true; }
+  }
+  save.progs[day].results.push({id:Q.id, idx, tier, pts});
+  persist();
+  if(ans){ sfx.win(tier); if(tier===6) confetti(140); } else sfx.fail();
 
-  const s = starsFor(ans.tier);
-  const counts=[0,0,0,0,0,0,0]; L.answers.forEach(a=>counts[a.tier]++);
-  const dist = TIERS.slice(1).map((t,i)=>counts[i+1]?`<div style="flex:${counts[i+1]};background:${t.c}" title="${t.n}: ${counts[i+1]}"></div>`:"").join("");
-  const lines = {
-    1:"A solid start — but everyone thought of that one!",
-    2:"Nice! A fair few people would have said that.",
-    3:"Ooh, good one. You're getting into deeper water.",
-    4:"Very nice — that's a proper rare catch!",
-    5:"Wow! Hardly anyone goes that deep.",
-    6:"ONE IN A MAZILLION! You found a Leviathan! 🐋"
-  };
+  const last = qi === PER_DAY-1;
+  const lines = {1:"A solid start — everyone thought of that one!",2:"Nice! A fair few people would say that.",3:"Ooh, good one. Deeper water!",4:"Very nice — a proper rare catch!",5:"Wow! Hardly anyone goes that deep.",6:"ONE IN A MAZILLION! A Leviathan! 🐋"};
+  const counts=[0,0,0,0,0,0,0]; Q.answers.forEach(a=>counts[a.tier]++);
+  const dist = TIERS.slice(1).map((t,i)=>counts[i+1]?`<div style="flex:${counts[i+1]};background:${t.c}"></div>`:"").join("");
   $("resultCard").innerHTML = `
-    ${fish(T.c, 80+ans.tier*14, 'class="fishbig"')}
-    <h2>${T.n}!</h2>
-    <div class="yours">“${esc(ans.label)}”${ans.alt.length?` <span style="opacity:.6;font-size:14px">(${esc(ans.alt[0])})</span>`:""}</div>
-    <div class="pts">+${T.p} pts</div>
-    <div class="stars">${"⭐".repeat(s)}<span class="off">${"⭐".repeat(3-s)}</span></div>
-    <p>${lines[ans.tier]}</p>
-    ${!isNew?`<p style="font-size:14px;opacity:.7;margin-top:4px">(You've caught that one before.)</p>`:""}
-    ${improved&&r.found.length>1?`<p style="font-weight:600;color:#2a9d8f;margin-top:4px">New best for this level!</p>`:""}
+    <div style="font-size:14px;opacity:.7">Day ${day+1} · Question ${qi+1} of ${PER_DAY}</div>
+    ${ans ? `
+      ${fish(TIERS[tier].c, 70+tier*12, 'class="fishbig"')}
+      <h2>${TIERS[tier].n}!</h2>
+      <div class="yours">“${esc(ans.label)}”${ans.alt.length?` <span style="opacity:.6;font-size:14px">(${esc(ans.alt[0])})</span>`:""}</div>
+      <div class="pts">+${pts} pts</div>
+      <p>${lines[tier]}</p>
+      ${!isNew?`<p style="font-size:14px;opacity:.7;margin-top:4px">(You've caught that one before.)</p>`:""}`
+    : `
+      ${fish("#b9cde0",100,'class="fishbig" style="transform:rotate(12deg)"')}
+      <h2>${skipped?"Skipped":"Out of air!"}</h2>
+      <div class="pts" style="color:#e0475b">0 pts</div>
+      <p>${tried.length?`None of your guesses were on the list.`:"No answer that time."}</p>`}
     <div class="dist">${dist}</div>
-    <div class="distlabel">How rare the answers are on this level</div>
-    <div class="found">You've found <b>${r.found.length}</b> of <b>${L.answers.length}</b> answers here</div>
+    <div class="distlabel">${Q.answers.length} answers on the list for this one</div>
     <div class="btnrow">
-      ${cur>=29 ? `<button class="btn block" id="nextBtn">Back to the map 🐋</button>`
-        : unlocked(cur+1) ? `<button class="btn block" id="nextBtn">Next level ▶</button>`
-        : `<div class="tomorrow">${tomorrowHTML(cur+1)}</div>`}
-      <button class="btn ghost block" id="againBtn">Dive again — find a rarer one</button>
+      <button class="btn block" id="nextBtn">${last?"See today's score ▶":"Next question ▶"}</button>
       <button class="link" id="revealBtn">Show all answers (spoilers!)</button>
       <div id="reveal"></div>
-      <button class="link" id="mapBtn">← Map</button>
     </div>`;
-  wireResult();
-  show("result");
-  const allDone = LEVELS.every((_,i)=>save.levels[i] && save.levels[i].passed);
-  if(allDone && !save.celebrated){ save.celebrated=true; persist(); setTimeout(()=>confetti(220),600); }
-}
-
-function timeUp(gaveUp=false){
-  playing=false; stopTimer(); sfx.fail();
-  const r=rec(cur); r.fails++; persist();
-  const canSkip = r.fails>=2 && !r.passed;
-  $("resultCard").innerHTML = `
-    ${fish("#b9cde0",120,'class="fishbig" style="transform:rotate(12deg)"')}
-    <h2>${gaveUp?"Surfaced!":"Out of air!"}</h2>
-    <p>${tried.length?`None of your ${tried.length} guess${tried.length>1?"es were":" was"} on the list.`:"No answer that time."} Take a breath and dive again.</p>
-    <div class="btnrow">
-      <button class="btn block" id="againBtn">Try again</button>
-      ${canSkip?`<button class="btn ghost block" id="skipBtn">Show answers &amp; move on</button>`:""}
-      <div id="reveal"></div>
-      <button class="link" id="mapBtn">← Map</button>
-    </div>`;
-  wireResult();
-  if(canSkip) $("skipBtn").onclick = ()=>{
-    if(!r.passed) r.passedOn = today();
-    r.passed=true; persist(); updateTotals();
-    showAnswers();
-    $("skipBtn").outerHTML = (cur<29 && !unlocked(cur+1)) ? `<div class="tomorrow">${tomorrowHTML(cur+1)}</div><button class="btn block" id="nextBtn">Back to the map</button>` : `<button class="btn block" id="nextBtn">${cur<29?"Next level ▶":"Back to the map"}</button>`;
-    $("nextBtn").onclick = goNext;
-  };
+  $("nextBtn").onclick = ()=>{ if(last) finishDay(); else { qi++; startQuestion(); } };
+  $("revealBtn").onclick = ()=>{ $("revealBtn").remove(); showAnswers(Q, idx); };
   show("result");
 }
 
-function goNext(){ if(cur<29 && unlocked(cur+1)) startLevel(cur+1); else openMap(); }
-function wireResult(){
-  if($("nextBtn")) $("nextBtn").onclick = goNext;
-  if($("againBtn")) $("againBtn").onclick = ()=>startLevel(cur);
-  if($("mapBtn")) $("mapBtn").onclick = openMap;
-  if($("revealBtn")) $("revealBtn").onclick = ()=>{ $("revealBtn").remove(); showAnswers(); };
-}
-function showAnswers(){
-  const L=LEVELS[cur], r=rec(cur);
+function showAnswers(Q, mine){
+  const f = save.found[Q.id] || [];
   let html="";
   for(let t=1;t<=6;t++){
-    const list=L.answers.map((a,i)=>({a,i})).filter(o=>o.a.tier===t);
+    const list=Q.answers.map((a,i)=>({a,i})).filter(o=>o.a.tier===t);
     if(!list.length) continue;
     html += `<div class="tiergroup"><h4>${TIERS[t].n} · ${TIERS[t].p} pts</h4><div class="chips" style="justify-content:flex-start">${
-      list.map(o=>`<span class="chip ${r.found.includes(o.i)?"got":""}" style="background:${TIERS[t].c}">${esc(o.a.label)}</span>`).join("")
+      list.map(o=>`<span class="chip ${f.includes(o.i)?"got":""}" style="background:${TIERS[t].c}">${esc(o.a.label)}</span>`).join("")
     }</div></div>`;
   }
   $("reveal").innerHTML = `<div style="text-align:left;margin-top:6px">${html}<p style="font-size:12px;opacity:.65;margin-top:10px">Outlined = ones you've found.</p></div>`;
 }
 
-/* Pause timer if the tab is hidden; Esc goes back to map */
-document.addEventListener("keydown",e=>{ if(e.key==="Escape" && playing){ playing=false; openMap(); } });
+/* End of the day's 5 questions */
+function finishDay(){
+  const res = save.progs[day].results, total = res.reduce((s,r)=>s+r.pts,0);
+  const r = drec(day), firstTime = !r.passed, improved = total > (r.best||0);
+  if(firstTime) r.passedOn = today();
+  r.passed = true; r.best = Math.max(r.best||0, total);
+  delete save.progs[day]; persist(); updateTotals();
+  sfx.done(); if(starsForTotal(total)>=3) confetti(160);
+  const s = starsForTotal(total);
+  const rows = res.map((x,i)=>{
+    const Q=QS[x.id], a = x.idx>=0 ? Q.answers[x.idx] : null;
+    return `<div class="sumrow"><div><div class="sq">${i+1}. ${esc(Q.q)}</div><div class="sa">${a?`“${esc(a.label)}”`:"<i>no answer</i>"}</div></div>
+      <span class="chip got" style="opacity:1;background:${x.tier?TIERS[x.tier].c:"#f3dde0"}">${x.tier?TIERS[x.tier].n:"—"} ${x.pts}</span></div>`;
+  }).join("");
+  const nextOpen = day<NUM_DAYS-1 && unlocked(day+1);
+  $("resultCard").innerHTML = `
+    ${fish("#ffd166",110,'class="fishbig"')}
+    <h2>Day ${day+1} done!</h2>
+    <div class="pts">${total} pts <span style="font-size:15px;opacity:.7">/ 500</span></div>
+    <div class="stars">${"⭐".repeat(s)}<span class="off">${"⭐".repeat(3-s)}</span></div>
+    ${!firstTime && improved ? `<p style="font-weight:600;color:#2a9d8f">New best for this day!</p>` : !firstTime ? `<p style="font-size:14px;opacity:.7">Your best for this day: ${r.best} pts</p>`:""}
+    <div class="summary">${rows}</div>
+    <p style="font-size:13px;opacity:.7;margin-top:6px">⭐ 40+ · ⭐⭐ 175+ · ⭐⭐⭐ 325+</p>
+    <div class="btnrow">
+      ${day>=NUM_DAYS-1 ? `<button class="btn block" id="mapBtn2">Back to the map 🐋</button>`
+        : nextOpen ? `<button class="btn block" id="nextDayBtn">Day ${day+2} ▶</button>`
+        : `<div class="tomorrow">${tomorrowHTML(day+1)}</div>`}
+      <button class="btn ghost block" id="againBtn">Replay Day ${day+1} — beat your score</button>
+      <button class="link" id="mapBtn">← Map</button>
+    </div>`;
+  if($("nextDayBtn")) $("nextDayBtn").onclick = ()=>startDay(day+1);
+  if($("mapBtn2")) $("mapBtn2").onclick = openMap;
+  $("againBtn").onclick = ()=>startDay(day);
+  $("mapBtn").onclick = openMap;
+  show("result");
+  const allDone = DAY_PLAN.every((_,i)=>save.days[i] && save.days[i].passed);
+  if(allDone && !save.celebrated){ save.celebrated=true; persist(); setTimeout(()=>confetti(220),600); }
+}
+
+document.addEventListener("keydown",e=>{ if(e.key==="Escape" && playing) openMap(); });
 
 /* =====================================================================
    ADD TO HOME SCREEN

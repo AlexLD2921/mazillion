@@ -134,6 +134,23 @@
   .sq{font-size:13px;opacity:.75;line-height:1.3}
   .sa{font-weight:600;font-size:16px}
   .sumrow .chip{white-space:nowrap;flex:none}
+  /* Dive gauge */
+  .dive{position:relative;height:280px;border-radius:18px;overflow:hidden;margin:10px 0 12px;
+    background:linear-gradient(#cdeefa 0%,#6fb6e0 22%,#2f6fc0 45%,#1f3c88 68%,#0b1636 100%)}
+  .dive .surf{position:absolute;top:0;left:0;right:0;height:10px;background:repeating-radial-gradient(circle at 10px -4px,#fff 0 7px,transparent 8px 20px);opacity:.7}
+  .band{position:absolute;left:0;right:0;border-top:1px dashed rgba(255,255,255,.35);display:flex;align-items:center;justify-content:flex-end;padding-right:14px;transition:background .4s}
+  .band .lab{border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600;color:#152a63;opacity:.85;transition:transform .35s,opacity .35s,box-shadow .35s}
+  .band .m{position:absolute;left:8px;font-size:11px;color:rgba(255,255,255,.7);font-weight:500}
+  .band.hit{background:rgba(255,209,102,.22)}
+  .band.hit .lab{opacity:1;transform:scale(1.1);transform-origin:right center;box-shadow:0 0 0 3px #fff}
+  .diver{position:absolute;left:38%;top:-40px;width:78px;transform:translate(-50%,-50%);transition:top 1.5s cubic-bezier(.25,.85,.35,1.12);z-index:2}
+  .diver svg{display:block;transition:transform .45s}
+  .diver.diving svg{transform:rotate(-62deg)}
+  .trail{position:absolute;width:8px;height:8px;border-radius:50%;border:2px solid rgba(255,255,255,.75);animation:trail 1.1s ease-out forwards;z-index:1}
+  @keyframes trail{to{transform:translateY(-34px) scale(1.4);opacity:0}}
+  .after{opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s}
+  .after.on{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){.diver{transition:none}.after{transition:none}}
   /* Confetti */
   #confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
 </style>
@@ -893,7 +910,7 @@ function answered(idx, skipped=false){
   }
   save.progs[day].results.push({id:Q.id, idx, tier, pts});
   persist();
-  if(ans){ sfx.win(tier); if(tier===6) confetti(140); } else sfx.fail();
+  if(!ans) sfx.fail();
 
   const last = qi === PER_DAY-1;
   const lines = {1:"A solid start — everyone thought of that one!",2:"Nice! A fair few people would say that.",3:"Ooh, good one. Deeper water!",4:"Very nice — a proper rare catch!",5:"Wow! Hardly anyone goes that deep.",6:"ONE IN A MAZILLION! A Leviathan! 🐋"};
@@ -902,12 +919,14 @@ function answered(idx, skipped=false){
   $("resultCard").innerHTML = `
     <div style="font-size:14px;opacity:.7">Day ${day+1} · Question ${qi+1} of ${PER_DAY}</div>
     ${ans ? `
-      ${fish(TIERS[tier].c, 70+tier*12, 'class="fishbig"')}
+      ${diveHTML()}
+      <div class="after" id="afterDive">
       <h2>${TIERS[tier].n}!</h2>
       <div class="yours">“${esc(ans.label)}”${ans.alt.length?` <span style="opacity:.6;font-size:14px">(${esc(ans.alt[0])})</span>`:""}</div>
       <div class="pts">+${pts} pts</div>
       <p>${lines[tier]}</p>
-      ${!isNew?`<p style="font-size:14px;opacity:.7;margin-top:4px">(You've caught that one before.)</p>`:""}`
+      ${!isNew?`<p style="font-size:14px;opacity:.7;margin-top:4px">(You've caught that one before.)</p>`:""}
+      </div>`
     : `
       ${fish("#b9cde0",100,'class="fishbig" style="transform:rotate(12deg)"')}
       <h2>${skipped?"Skipped":"Out of air!"}</h2>
@@ -923,6 +942,38 @@ function answered(idx, skipped=false){
   $("nextBtn").onclick = ()=>{ if(last) finishDay(); else { qi++; startQuestion(); } };
   $("revealBtn").onclick = ()=>{ $("revealBtn").remove(); showAnswers(Q, idx); };
   show("result");
+  if(ans) animateDive(tier);
+}
+
+/* The fish dives to the depth of the tier you scored (Minnow = shallow … Leviathan = deepest) */
+function diveHTML(){
+  const bands = TIERS.slice(1).map((t,i)=>`<div class="band" id="band${i+1}" style="top:${(i/6*100).toFixed(3)}%;height:${(100/6).toFixed(3)}%">
+      <span class="m">${(i+1)*50}m</span><span class="lab" style="background:${t.c}">${t.n} · ${t.p}</span></div>`).join("");
+  return `<div class="dive" id="dive"><div class="surf"></div>${bands}<div class="diver diving" id="diver">${fish("#ffd166",78)}</div></div>`;
+}
+function animateDive(tier){
+  const box=$("dive"), diver=$("diver"), H=box.clientHeight;
+  const target = (tier-0.5)/6*H;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const land = ()=>{
+    diver.classList.remove("diving");
+    $("band"+tier).classList.add("hit");
+    $("afterDive").classList.add("on");
+    sfx.win(tier); if(tier===6) confetti(140);
+  };
+  if(reduce){ diver.style.transition="none"; diver.style.top=target+"px"; land(); return; }
+  beep([660,520,400,300,220].slice(0,1+tier),0.09,"sine",0.08);   // bubbly "down we go"
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ diver.style.top = target+"px"; }));
+  const t0=performance.now();
+  const trail=setInterval(()=>{
+    if(!document.body.contains(box)){ clearInterval(trail); return; }
+    const y = diver.getBoundingClientRect().top - box.getBoundingClientRect().top + 10;
+    const b=document.createElement("span"); b.className="trail";
+    b.style.left=`calc(38% + ${12+Math.random()*16}px)`; b.style.top=y+"px";
+    box.appendChild(b); setTimeout(()=>b.remove(),1200);
+    if(performance.now()-t0>1400) clearInterval(trail);
+  },110);
+  setTimeout(land,1550);
 }
 
 function showAnswers(Q, mine){

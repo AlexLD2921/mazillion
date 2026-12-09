@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Mazillion — Jewish Trivia Dive | Mitzvah Games</title>
+<meta name="claude:search" content="Mazillion is a Jewish general knowledge trivia game in an underwater theme. Players type any correct answer to open questions, and rarer answers score more, from Minnow up to Leviathan. Thirty levels across five ocean zones, with one new level unlocking each day. Similar to rarity-based daily trivia games.">
+<script data-goatcounter="https://mitzvahgames.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f3c88">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mazillion">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ============ HOUSE STYLE ============ */
+  :root{
+    --navy:#1f3c88; --navy-dark:#152a63; --gold:#ffd166; --gold-deep:#c08a1e;
+    --cream:#fffaf0; --pale-gold:#fff3b0; --white:#fff; --red:#e0475b; --green:#2a9d8f;
+    --sea:#2f6fc0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Fredoka",system-ui,sans-serif; color:var(--navy-dark);
+    background:var(--sea); transition:background .8s; overflow-x:hidden;
+    -webkit-tap-highlight-color:transparent;
+  }
+  button{font-family:inherit;cursor:pointer;border:none}
+  .wrap{max-width:560px;margin:0 auto;padding:14px 14px 40px;position:relative;z-index:2;min-height:100%}
+
+  /* Bubbles */
+  .bubbles{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+  .bubbles span{position:absolute;bottom:-30px;border-radius:50%;border:2px solid rgba(255,255,255,.35);
+    background:rgba(255,255,255,.08);animation:rise linear infinite}
+  @keyframes rise{to{transform:translateY(-115vh) translateX(20px)}}
+
+  /* Top bar */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .back{color:var(--white);text-decoration:none;font-weight:600;font-size:15px;opacity:.9}
+  .pill{background:rgba(255,255,255,.15);color:var(--white);border-radius:99px;padding:6px 12px;font-weight:600;font-size:14px;white-space:nowrap}
+  .iconbtn{background:rgba(255,255,255,.15);color:#fff;border-radius:50%;width:36px;height:36px;font-size:17px}
+
+  .card{background:var(--cream);border-radius:22px;padding:20px;box-shadow:0 8px 0 rgba(0,0,0,.18)}
+  .btn{background:var(--gold);color:var(--navy-dark);font-weight:700;font-size:18px;padding:14px 22px;border-radius:16px;
+    box-shadow:0 5px 0 var(--gold-deep);transition:transform .08s}
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--gold-deep)}
+  .btn.ghost{background:var(--white);box-shadow:0 5px 0 #c9d3ea}
+  .btn.small{font-size:15px;padding:10px 16px}
+  .btn.block{width:100%}
+  .link{background:none;color:var(--navy);text-decoration:underline;font-size:15px;font-weight:500}
+  .hidden{display:none!important}
+
+  /* ============ HOME ============ */
+  .logo{text-align:center;color:#fff;margin:18px 0 6px}
+  .logo h1{font-size:48px;letter-spacing:.5px;text-shadow:0 4px 0 var(--navy-dark)}
+  .logo h1 b{color:var(--gold)}
+  .logo p{font-size:17px;opacity:.95}
+  .mascot{display:block;margin:6px auto 14px;width:130px;animation:bob 2.6s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-8px) rotate(-3deg)}}
+  .how{font-size:16px;line-height:1.45}
+  .how li{margin:0 0 8px 20px}
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+  .tier{border-radius:14px;padding:8px 4px;text-align:center;font-weight:600;font-size:14px;color:var(--navy-dark)}
+  .tier small{display:block;font-weight:500;font-size:12px;opacity:.8}
+  .settings{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .seg{display:flex;background:#e8edf8;border-radius:12px;padding:3px}
+  .seg button{background:none;padding:7px 12px;border-radius:10px;font-weight:600;color:var(--navy);font-size:14px}
+  .seg button.on{background:var(--navy);color:#fff}
+
+  /* ============ MAP ============ */
+  .zone{margin:18px 0 8px;color:#fff}
+  .zone h2{font-size:22px}
+  .zone p{font-size:14px;opacity:.85}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .lvl{background:var(--cream);border-radius:18px;padding:10px 4px 8px;text-align:center;box-shadow:0 5px 0 rgba(0,0,0,.2);color:var(--navy-dark)}
+  .lvl .n{font-size:26px;font-weight:700;line-height:1}
+  .lvl .d{font-size:11px;opacity:.7;margin-top:2px}
+  .lvl .st{font-size:15px;letter-spacing:1px;margin-top:3px;color:var(--gold-deep)}
+  .lvl.locked{background:rgba(255,255,255,.18);color:rgba(255,255,255,.6);box-shadow:none;cursor:default}
+  .lvl.next{outline:4px solid var(--gold);animation:pulse 1.4s infinite}
+  @keyframes pulse{50%{outline-color:rgba(255,209,102,.3)}}
+  .banner{background:var(--gold);border-radius:18px;padding:14px;text-align:center;font-weight:600;margin-top:12px}
+
+  /* ============ PLAY ============ */
+  .qmeta{color:#fff;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .qmeta b{font-size:20px}
+  .qmeta span{font-size:14px;opacity:.85}
+  .question{font-size:24px;font-weight:600;line-height:1.25;text-align:center;margin:4px 0 14px}
+  .timer{height:12px;background:#e3e8f4;border-radius:99px;overflow:hidden;margin-bottom:14px}
+  .timer i{display:block;height:100%;width:100%;background:var(--green);border-radius:99px;transition:background .3s}
+  .answerrow{display:flex;gap:8px}
+  .answerrow input{flex:1;min-width:0;font-family:inherit;font-size:20px;padding:12px 14px;border-radius:14px;border:3px solid #c9d3ea;color:var(--navy-dark);outline:none}
+  .answerrow input:focus{border-color:var(--navy)}
+  .shake{animation:shake .35s}
+  @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+  .feedback{min-height:24px;text-align:center;margin-top:10px;font-weight:600;color:var(--red)}
+  .tried{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+  .tried span{background:#f3dde0;color:#8a2a36;border-radius:99px;padding:3px 10px;font-size:13px;text-decoration:line-through}
+  .playfoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+
+  /* ============ RESULT ============ */
+  .result{text-align:center}
+  .result .fishbig{width:150px;margin:0 auto;display:block}
+  .result h2{font-size:32px;margin-top:4px}
+  .result .yours{font-size:18px;margin:4px 0}
+  .result .pts{font-size:22px;font-weight:700;color:var(--gold-deep)}
+  .stars{font-size:34px;letter-spacing:4px;margin:6px 0}
+  .stars .off{opacity:.2}
+  .dist{display:flex;height:16px;border-radius:99px;overflow:hidden;margin:14px 0 4px}
+  .distlabel{font-size:13px;opacity:.75}
+  .found{font-size:15px;margin:8px 0}
+  .btnrow{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px;text-align:left}
+  .chip{border-radius:99px;padding:4px 10px;font-size:13px;font-weight:500;color:var(--navy-dark);opacity:.55}
+  .chip.got{opacity:1;outline:2px solid var(--navy-dark)}
+  .tiergroup{margin-top:10px}
+  .tiergroup h4{font-size:14px;margin-bottom:2px}
+
+  .tomorrow{background:var(--pale-gold);border-radius:18px;padding:14px;text-align:center;margin-top:14px;font-weight:500}
+  .tomorrow b{font-size:20px;display:block}
+  .modal{position:fixed;inset:0;background:rgba(11,22,54,.7);z-index:60;display:flex;align-items:center;justify-content:center;padding:18px}
+  .modal .card{max-width:420px;width:100%}
+  .modal ol{margin:10px 0 14px 20px;line-height:1.6;font-size:16px}
+  /* Confetti */
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
+</style>
+</head>
+<body>
+<div class="bubbles" id="bubbles"></div>
+<canvas id="confetti"></canvas>
+
+<div class="modal hidden" id="installModal"><div class="card">
+  <h2 style="font-size:24px">📲 Add Mazillion to your Home Screen</h2>
+  <div id="installSteps"></div>
+  <button class="btn block" id="installClose">Got it</button>
+</div></div>
+
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="/" id="backLink">← All games</a>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="pill" id="totals">⭐ 0 · 0 pts</span>
+      <button class="iconbtn" id="muteBtn" title="Sound on/off">🔊</button>
+    </div>
+  </div>
+
+  <!-- ============ HOME SCREEN ============ -->
+  <section id="home">
+    <div class="logo">
+      <h1>Ma<b>zillion</b></h1>
+      <p>The Jewish trivia dive where the <b>rarest</b> answers win</p>
+    </div>
+    <div id="mascotHome"></div>
+    <div class="card">
+      <ol class="how">
+        <li>Each level asks an open question, like <i>“Name one of the 12 tribes.”</i></li>
+        <li>Type <b>any</b> right answer before the timer runs out. Wrong guesses just mean try another!</li>
+        <li>One new level opens <b>each day</b> — come back tomorrow for the next dive! You can replay old levels any time.</li>
+        <li>Obvious answers score a little. Obscure answers score a lot. Can you find a <b>Leviathan</b>?</li>
+      </ol>
+      <div class="tiers" id="tierKey"></div>
+      <button class="btn block" id="startBtn">Dive in ▶</button>
+      <div class="settings">
+        <span style="font-weight:600">Timer</span>
+        <div class="seg" id="timerSeg">
+          <button data-t="25">25s</button><button data-t="60">60s</button><button data-t="0">Off</button>
+        </div>
+      </div>
+      <button class="btn ghost block" id="installBtn" style="margin-top:14px">📲 Add to Home Screen</button>
+      <div style="text-align:center;margin-top:12px"><button class="link" id="resetBtn">Reset progress</button></div>
+    </div>
+  </section>
+
+  <!-- ============ MAP SCREEN ============ -->
+  <section id="map" class="hidden">
+    <div id="mapZones"></div>
+    <div id="tomorrowMap" class="tomorrow hidden"></div>
+    <div id="allDone" class="banner hidden">🐋 You've reached the bottom of the sea! Now go back and hunt for more Leviathans.</div>
+    <div style="text-align:center;margin-top:16px"><button class="btn ghost small" id="mapHome">How to play</button></div>
+  </section>
+
+  <!-- ============ PLAY SCREEN ============ -->
+  <section id="play" class="hidden">
+    <div class="qmeta"><b id="pLevel">Level 1</b><span id="pZone">The Shallows · 10m</span></div>
+    <div class="card">
+      <div class="question" id="pQuestion"></div>
+      <div class="timer" id="timerWrap"><i id="timerBar"></i></div>
+      <form class="answerrow" id="answerForm" autocomplete="off">
+        <input id="answerInput" type="text" placeholder="Type your answer…" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go">
+        <button class="btn small" type="submit">Dive!</button>
+      </form>
+      <div class="feedback" id="feedback"></div>
+      <div class="tried" id="tried"></div>
+      <div class="playfoot">
+        <button class="link" id="quitBtn">← Map</button>
+        <button class="link" id="giveUpBtn">Give up</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESULT SCREEN ============ -->
+  <section id="result" class="hidden">
+    <div class="card result" id="resultCard"></div>
+  </section>
+</div>
+
+<script>
+/* =====================================================================
+   RARITY TIERS — points for each kind of answer
+   ===================================================================== */
+const TIERS = [null,
+  {n:"Minnow",    p:10,  c:"#b9cde0"},
+  {n:"Herring",   p:25,  c:"#7fd1e8"},
+  {n:"Carp",      p:45,  c:"#f6b26b"},
+  {n:"Salmon",    p:65,  c:"#f59a98"},
+  {n:"Tuna",      p:85,  c:"#b3a6ff"},
+  {n:"Leviathan", p:100, c:"#ffd166"}
+];
+
+const ZONES = [
+  {n:"The Shallows", d:"Warm-up waters",      bg:"#2f6fc0"},
+  {n:"The Reef",     d:"Getting deeper",      bg:"#2659a8"},
+  {n:"Open Sea",     d:"Proper knowledge",    bg:"#1f3c88"},
+  {n:"The Deep",     d:"For the learned",     bg:"#152a63"},
+  {n:"The Abyss",    d:"Leviathan territory", bg:"#0b1636"}
+];
+
+/* =====================================================================
+   THE 30 LEVELS
+   Format: "Answer|other spelling|another:TIER; Next answer:TIER"
+   Tier 1 = most obvious (Minnow) … 6 = rarest (Leviathan)
+   ===================================================================== */
+const LEVELS = [
+/* ---------- THE SHALLOWS ---------- */
+{q:"Name one of the 12 tribes of Israel",
+ a:"Yehuda|Judah|Yehudah:1; Levi:1; Binyamin|Benjamin:1; Reuven|Reuben:2; Shimon|Simeon:2; Yosef|Joseph:2; Dan:3; Asher:3; Naftali|Naphtali:4; Gad:4; Yissachar|Issachar|Yisachar:4; Zevulun|Zebulun:4; Ephraim|Efraim:5; Menashe|Manasseh|Menasheh:5"},
+{q:"Name a Jewish festival or fast day",
+ a:"Pesach|Passover:1; Chanukah|Hanukkah|Hanukah:1; Purim:1; Rosh Hashanah|Rosh Hashana:1; Yom Kippur:1; Sukkot|Succot|Sukkos:2; Shavuot|Shavuos:2; Simchat Torah:3; Tu Bishvat|Tu Beshvat|Tu Bishevat:3; Lag Baomer|Lag Laomer:3; Tisha Bav|Tisha Beav|9 Av|Ninth of Av:3; Shemini Atzeret:4; Taanit Esther|Fast of Esther:4; Yom Haatzmaut|Independence Day:4; Rosh Chodesh:4; Shushan Purim:5; Hoshana Rabba|Hoshana Rabbah:5; Tu Beav|Tu Bav:5; Tzom Gedaliah|Fast of Gedaliah:5; Asara Betevet|Tenth of Tevet|10 Tevet:5; Shiva Asar Betammuz|17 Tammuz|Seventeenth of Tammuz:5; Yom Yerushalayim|Jerusalem Day:5; Yom Hashoah:5; Yom Hazikaron:5; Pesach Sheni:6; Purim Katan:6; Taanit Bechorot|Fast of the Firstborn:6"},
+{q:"Name one of the Ten Plagues of Egypt",
+ a:"Blood|Dam:1; Frogs|Tzefardea|Frog:1; Locusts|Arbeh|Locust:1; Death of the firstborn|Firstborn|Makat Bechorot|Killing of the firstborn:1; Lice|Kinim|Gnats:2; Boils|Shechin:2; Hail|Barad:2; Darkness|Choshech:2; Wild animals|Wild beasts|Arov|Arob:3; Pestilence|Cattle disease|Dever|Livestock disease:3"},
+{q:"Name something connected to the Pesach Seder",
+ a:"Matzah|Matza|Matzo:1; Maror|Bitter herbs:1; Four cups|Wine|Arba Kosot|Four cups of wine:1; Afikoman|Afikomen:1; Mah Nishtanah|Ma Nishtana|Four questions:1; Haggadah|Hagada:1; Charoset|Haroset|Charoses:2; Seder plate|Keara|Kaara:2; Karpas:2; Salt water:2; Beitzah|Egg|Roasted egg:2; Elijahs cup|Kos shel Eliyahu|Cup of Elijah:2; Dayenu:2; Zeroa|Zroa|Shank bone|Lamb bone:3; Four sons|Wise son|Wicked son|Simple son:3; Chad Gadya|Had Gadya:3; Leaning|Reclining|Heseibah|Haseba:3; Ten plagues:3; Next year in Jerusalem|Leshana habaah:3; Echad Mi Yodea|Who knows one:4; Hallel:4; Kadesh:4; Yachatz:4; Maggid:4; Korech|Hillel sandwich:4; Chazeret|Lettuce|Romaine:4; Chametz|Bedikat chametz:4; Urchatz:5; Rachtzah:5; Motzi Matzah:5; Shulchan Orech:5; Tzafun:5; Barech:5; Nirtzah:5; Kittel:5; Pillow|Cushion:5; Opening the door:5; Bibhilu|Bevhilu|Seder plate over heads:6; Spring onions|Scallions|Green onions:6"},
+{q:"Name a book of Tanach (the Hebrew Bible)",
+ a:"Bereishit|Genesis|Bereshit|Bereishis:1; Shemot|Exodus|Shemos:1; Tehillim|Psalms:1; Esther|Megillat Esther:1; Vayikra|Leviticus:2; Bamidbar|Numbers:2; Devarim|Deuteronomy:2; Yehoshua|Joshua:2; Shmuel|Samuel|Shemuel:2; Yonah|Jonah:2; Ruth|Rut|Rus:2; Shoftim|Judges:3; Melachim|Kings:3; Yeshayahu|Isaiah|Yeshaya:3; Yirmiyahu|Jeremiah|Yirmiya:3; Mishlei|Proverbs:3; Iyov|Job:3; Shir Hashirim|Song of Songs|Song of Solomon:3; Daniel:3; Yechezkel|Ezekiel:4; Eichah|Eicha|Lamentations:4; Kohelet|Koheles|Ecclesiastes:4; Ezra:4; Nechemiah|Nehemiah|Nechemya:4; Hoshea|Hosea:5; Yoel|Joel:5; Amos:5; Ovadiah|Obadiah|Ovadia:5; Michah|Micah|Micha:5; Zechariah|Zecharya|Zecharia:5; Malachi:5; Divrei Hayamim|Chronicles:5; Nachum|Nahum:6; Chavakuk|Habakkuk:6; Tzefaniah|Zephaniah|Tzefanya:6; Chaggai|Haggai:6"},
+{q:"Name something you'd find in a synagogue",
+ a:"Aron Kodesh|Ark|Holy Ark|Aron:1; Sefer Torah|Torah scroll|Torah:1; Ner Tamid|Eternal light:2; Bimah|Tevah|Teva|Bima:2; Siddur|Prayer book|Siddurim:2; Tallit|Tallis|Prayer shawl:3; Parochet|Paroches|Curtain:3; Mechitzah|Mechitza:3; Chumash|Chumashim:3; Kippah|Kippa|Yarmulke|Kipa:3; Rabbi:3; Menorah:4; Yad|Pointer:4; Tefillin:4; Shofar:4; Chazan|Cantor|Hazzan:4; Minyan:4; Keter|Torah crown|Crown:5; Mantle|Torah cover|Meil:5; Tzedakah box|Pushka|Charity box:5; Machzor:5; Gabbai:5; Rimonim:6; Hechal|Heichal:6; Tik|Torah case:6; Luach|Calendar:6"},
+
+/* ---------- THE REEF ---------- */
+{q:"Name any person in Sefer Bereishit (Genesis)",
+ a:"Avraham|Abraham|Avram:1; Sarah|Sarai:1; Yitzchak|Isaac:1; Yaakov|Jacob:1; Yosef|Joseph:1; Adam:1; Chava|Eve:1; Noach|Noah:1; Rivka|Rebecca|Rivkah|Rebekah:2; Rachel:2; Leah:2; Kayin|Cain:2; Hevel|Abel:2; Esav|Esau:2; Yishmael|Ishmael:3; Hagar:3; Lot:3; Lavan|Laban:3; Reuven|Reuben:3; Shimon|Simeon:3; Levi:3; Yehuda|Judah:3; Binyamin|Benjamin:3; Pharaoh|Paroh:3; Dina|Dinah:4; Shem:4; Cham|Ham:4; Yefet|Japheth|Yafet:4; Metushelach|Methuselah:4; Eliezer:4; Tamar:4; Potifar|Potiphar:4; Ephraim|Efraim:4; Menashe|Manasseh:4; Shet|Seth:5; Chanoch|Enoch:5; Malki-tzedek|Melchizedek|Malkitzedek:5; Bilhah:5; Zilpah:5; Avimelech|Abimelech:5; Efron|Ephron:5; Nimrod:5; Terach|Terah:5; Betuel|Bethuel:5; Lemech|Lamech:6; Milkah|Milcah:6; Keturah:6; Osnat|Asenath:6; Serach|Serah:6; Er:6; Onan:6; Peretz|Perez:6; Zerach|Zerah:6; Naamah:6; Tuval-kayin|Tubal-cain:6; Yuval|Jubal:6; Devorah|Deborah:6"},
+{q:"Name a Hebrew month",
+ a:"Tishrei|Tishri:1; Adar:1; Nissan|Nisan:2; Av|Menachem Av:2; Elul:2; Kislev:2; Iyar:3; Sivan:3; Tammuz|Tamuz:3; Cheshvan|Marcheshvan|Heshvan:3; Tevet|Teves:3; Shevat|Shvat:3; Adar Aleph|Adar 1|Adar Rishon:5; Adar Bet|Adar Sheni|Adar 2|Adar Beis:5"},
+{q:"Name a letter of the Hebrew alphabet",
+ a:"Aleph|Alef:1; Bet|Beis|Beth|Vet:1; Gimmel|Gimel:2; Dalet|Daled:2; Mem:2; Shin:2; Tav|Taf|Sav:2; Hei|He|Hey:3; Vav|Vov:3; Zayin:3; Chet|Het|Ches:3; Yud|Yod:3; Kaf|Chaf|Khaf:3; Lamed:3; Nun:3; Peh|Pei|Pe|Fe|Fei:3; Tet|Tes:4; Samech|Samekh:4; Ayin:4; Tzadi|Tsadi|Tzaddik|Tzadik:4; Kuf|Kof|Qof|Koof:4; Resh|Reish:4; Sin:5; Mem Sofit|Final Mem:6; Nun Sofit|Final Nun:6; Kaf Sofit|Final Kaf|Chaf Sofit:6; Peh Sofit|Final Peh|Fei Sofit:6; Tzadi Sofit|Final Tzadi:6"},
+{q:"Name a Jewish ritual object used at home or worn",
+ a:"Mezuzah|Mezuza:1; Menorah|Chanukiah|Hanukkiah|Chanukiyah:1; Shabbat candles|Candlesticks|Candles:1; Kippah|Yarmulke|Kippa|Kipa:1; Kiddush cup|Becher|Goblet:2; Tallit|Tallis:2; Tefillin|Phylacteries:2; Dreidel|Sevivon:2; Shofar:2; Challah cover:3; Tzitzit|Tzitzis|Arba Kanfot:3; Havdalah candle:3; Seder plate|Keara:3; Lulav:3; Etrog|Esrog|Ethrog:3; Sukkah|Succah:3; Siddur:3; Besamim|Spice box|Spices:4; Washing cup|Natlan|Negel vasser:4; Tzedakah box|Pushka:4; Grager|Gragger|Rattle|Raashan:4; Elijahs cup|Kos shel Eliyahu:4; Hadassim|Myrtle:5; Aravot|Willows:5; Matzah cover|Afikoman bag:5; Shtreimel:5; Gartel:5; Kittel:5; Tichel|Sheitel|Snood:5; Blech|Plata|Hot plate:5; Bencher|Birkon:5; Hamsa:5; Eruv:6; Shabbat clock|Shabbos clock|Shabbat timer:6; Urn|Shabbat urn:6; Omer counter:6"},
+{q:"Name a Jewish prayer or blessing",
+ a:"Shema|Shma|Shema Yisrael:1; Amidah|Shemoneh Esrei|Amida|Shemona Esre:2; Kaddish:2; Kiddush:2; Hamotzi|Motzi:2; Modeh Ani:2; Birkat Hamazon|Grace after meals|Bentching|Benching:3; Aleinu:3; Adon Olam:3; Kol Nidre|Kol Nidrei:3; Havdalah:3; Shehecheyanu|Shehechiyanu:3; Shalom Aleichem:3; Avinu Malkenu|Avinu Malkeinu:4; Ashrei:4; Hallel:4; Lecha Dodi:4; Ein Keloheinu|Ein Kelohenu:4; Asher Yatzar:4; Mi Sheberach:4; Yizkor:4; Selichot|Slichot:4; Bedtime Shema|Kriat Shema al hamita:4; Eshet Chayil|Eishes Chayil:4; Tachanun:5; Yigdal:5; Al Hanissim:5; Pesukei Dezimra:5; Unetaneh Tokef:5; Tefillat Haderech|Travellers prayer:5; Birkat Kohanim|Priestly blessing|Duchening:5; Al Hamichya|Me'en shalosh:5; Borei Nefashot:5; El Malei Rachamim:5; Birkat Hagomel|Hagomel|Gomel:5; Az Yashir|Song of the Sea|Shirat Hayam:5; Hashkiveinu:6; Nishmat:6; Hamapil:6; Tikkun Chatzot:6; Baruch Sheamar:6; Vayechulu:6; Anim Zemirot:6; Ana Bekoach:6"},
+{q:"Name a city or town in Israel",
+ a:"Jerusalem|Yerushalayim:1; Tel Aviv:1; Haifa:1; Eilat:2; Beer Sheva|Beersheba|Beersheva:2; Tzfat|Safed|Tsfat:2; Netanya:2; Bnei Brak:2; Tiberias|Teveria:3; Ashdod:3; Ashkelon:3; Hebron|Chevron:3; Herzliya:3; Raanana:3; Modiin:3; Beit Shemesh:3; Petah Tikva|Petach Tikva:3; Rishon Lezion:3; Ramat Gan:3; Nazareth:4; Akko|Acre|Acco:4; Holon:4; Bat Yam:4; Rehovot:4; Kfar Saba:4; Hadera:4; Jaffa|Yafo:4; Caesarea:4; Maale Adumim:4; Sderot:4; Dimona:5; Arad:5; Kiryat Shmona:5; Afula:5; Karmiel:5; Nahariya:5; Rosh Haayin:5; Givatayim:5; Lod:5; Ramla:5; Zichron Yaakov:5; Ariel:5; Beitar Illit:5; Elad:5; Kiryat Gat:5; Ofakim:5; Yavne:5; Nes Ziona:5; Hod Hasharon:5; Mitzpe Ramon:5; Katzrin:5; Beit Shean:5; Kiryat Arba:5; Netivot:5; Yokneam:6; Migdal Haemek:6; Or Yehuda:6; Kiryat Ata:6; Tirat Carmel:6; Shoham:6; Maalot:6; Kiryat Malachi:6; Rahat:6"},
+
+/* ---------- OPEN SEA ---------- */
+{q:"Name a king or queen of Israel or Judah (any era)",
+ a:"David|Dovid:1; Shlomo|Solomon:1; Shaul|Saul:1; Rechavam|Rehoboam:3; Yeravam|Jeroboam:3; Achav|Ahab:3; Chizkiyahu|Hezekiah:3; Yoshiyahu|Josiah:3; Menashe|Manasseh:4; Asa:4; Yehoshafat|Jehoshaphat:4; Uziyahu|Uzziah:4; Achaz|Ahaz:4; Yehu|Jehu:4; Tzidkiyahu|Zedekiah:4; Herod|Hordos:4; Omri:5; Yehoyakim|Jehoiakim:5; Yehoyachin|Jehoiachin|Yechonyah|Jeconiah:5; Yoash|Joash|Jehoash:5; Amatzyahu|Amaziah:5; Yotam|Jotham:5; Aviyah|Abijah|Aviyam:5; Ish-boshet|Ishbosheth|Ishboshes:5; Achazyahu|Ahaziah:5; Yehoram|Jehoram|Yoram:5; Amon:5; Atalya|Athaliah:5; Agrippa:5; Yehoachaz|Jehoahaz:6; Nadav|Nadab:6; Baasha:6; Elah:6; Zimri:6; Tivni:6; Zecharyah|Zechariah:6; Shalum|Shallum:6; Menachem|Menahem:6; Pekach|Pekah:6; Pekachyah|Pekahiah:6; Hoshea|Hosea:6; Yannai|Alexander Jannaeus|Alexander Yannai:6; Shlomtzion|Salome Alexandra:6; Hyrcanus:6; Aristobulus:6"},
+{q:"Name a Jewish food (any community)",
+ a:"Bagel|Bagels:1; Challah:1; Gefilte fish:1; Latkes|Latke:1; Matzah ball soup|Kneidlach|Matzo balls|Chicken soup:1; Hamantaschen:2; Cholent|Chamin|Hamin|Tscholent:2; Kugel:2; Hummus:2; Falafel:2; Shakshuka:2; Babka:3; Rugelach:3; Knish|Knishes:3; Blintzes|Blintz:3; Kreplach:3; Lox|Smoked salmon:3; Brisket:3; Schnitzel:3; Chopped liver:3; Pastrami:3; Salt beef|Corned beef:3; Sufganiyot|Doughnuts:3; Charoset:3; Tzimmes|Tsimmes:4; Kishke|Stuffed derma:4; Bourekas|Burekas|Borekas:4; Sabich:4; Herring|Chopped herring|Schmaltz herring:4; Lokshen kugel|Lukshen kugel:4; Fried fish|Pescado frito|Fish and chips:4; Jachnun:5; Malawach:5; Kubbeh|Kibbeh|Kubba:5; Matbucha:5; Kichel:5; Mandelbrot|Mandel bread:5; Kasha varnishkes|Kasha:5; Bialy:5; Schmaltz:5; Chraime|Hraime:6; Dafina|Adafina:6; Mufleta:6; Teiglach:6; Gribenes:6; Huevos haminados|Haminados:6; Bimuelos|Bunuelos:6; Petcha|Ptcha|Calves foot jelly:6; Eingemachts:6; Pletzel:6; Maamoul:6; Tebit|Tbit:6; Sambusak:6; Pkaila:6"},
+{q:"Name a prophet or prophetess in Tanach",
+ a:"Moshe|Moses:1; Eliyahu|Elijah:1; Yonah|Jonah:2; Yeshayahu|Isaiah:2; Yirmiyahu|Jeremiah:2; Shmuel|Samuel:2; Elisha:3; Natan|Nathan:3; Devorah|Deborah:3; Miriam:3; Yechezkel|Ezekiel:3; Aharon|Aaron:3; Avraham|Abraham:3; Chana|Hannah|Channah:4; Huldah:4; Esther:4; Sarah:4; Hoshea|Hosea:4; Amos:4; Yehoshua|Joshua:4; Yitzchak|Isaac:4; Yaakov|Jacob:4; Yoel|Joel:5; Ovadiah|Obadiah:5; Michah|Micah:5; Nachum|Nahum:5; Chavakuk|Habakkuk:5; Tzefaniah|Zephaniah:5; Chaggai|Haggai:5; Zechariah|Zecharya:5; Malachi:5; Bilaam|Balaam:5; Avigail|Abigail:5; Rivka|Rebecca:5; Rachel:5; Leah:5; Pinchas|Phinehas:5; Mordechai:5; Gad:6; Achiyah|Ahijah:6; Michayhu|Micaiah:6; Eldad:6; Medad:6; Iddo:6; Shemaya|Shemaiah:6; Uriyahu|Uriah:6; Baruch ben Neriah|Baruch:6; Oded:6; Azariah:6; Elkanah:6"},
+{q:"Name a famous rabbi or sage born before 1500",
+ a:"Hillel:1; Rabbi Akiva|Akiva|Akiba:1; Rambam|Maimonides|Moshe ben Maimon:1; Rashi:1; Shammai:2; Ramban|Nachmanides:2; Rabbi Shimon bar Yochai|Rashbi|Shimon bar Yochai:2; Rabbi Yehuda Hanasi|Rebbi|Judah the Prince:3; Rabbi Meir:3; Rabbi Yochanan ben Zakkai|Yochanan ben Zakai:3; Ibn Ezra|Avraham ibn Ezra:3; Rabbi Yosef Karo|Joseph Karo|Yosef Caro|Beit Yosef:3; Rabbi Eliezer:4; Rabban Gamliel|Gamliel|Gamaliel:4; Abaye:4; Rava:4; Rav Ashi:4; Rabbeinu Tam:4; Saadia Gaon|Rav Saadia|Saadia:4; Rabbeinu Gershom:4; Yehuda Halevi|Judah Halevi:4; Abarbanel|Abravanel:4; Choni Hamaagel|Honi the circle drawer|Choni:4; Ezra the scribe|Ezra Hasofer:4; Rav:5; Shmuel:5; Ravina:5; Rif|Alfasi:5; Rosh|Rabbeinu Asher:5; Rashba:5; Rabbi Chanina ben Dosa:5; Nachum Ish Gamzu:5; Rabbi Tarfon:5; Rabbi Yishmael:5; Rabbi Elazar ben Azariah:5; Rabbi Yehoshua:5; Bruriah|Beruriah:5; Reish Lakish|Resh Lakish:5; Onkelos:5; Radak|Kimchi:5; Ibn Gabirol|Solomon ibn Gabirol:5; Baal Haturim|Yaakov ben Asher|Tur:5; Rashbam:5; Bartenura|Ovadia of Bartenura:5; Shimon Hatzaddik:5; Ritva:6; Ran:6; Ben Zoma:6; Ben Azzai:6; Elisha ben Avuyah|Acher:6; Rabbi Chiya:6; Rabbi Zeira:6; Rabbeinu Bachya:6; Rabbeinu Yonah:6; Ralbag|Gersonides:6; Shmuel Hanagid:6; Crescas|Chasdai Crescas:6; Rabbi Yehuda Hechasid:6; Rokeach:6; Maharil:6; Meiri:6; Antigonus:6; Shemaya:6; Avtalyon:6; Pinchas ben Yair:6; Hai Gaon:6; Sherira Gaon:6; Amram Gaon:6"},
+{q:"Name a parasha (weekly Torah portion)",
+ a:"Bereishit|Bereshit|Bereishis:1; Noach|Noah:1; Lech Lecha:2; Miketz|Mikeitz:2; Shemot|Shemos:2; Vayera|Vayeira:3; Chayei Sarah|Chaye Sarah:3; Toldot|Toldos:3; Vayetze|Vayeitzei:3; Vayishlach:3; Vayeshev|Vayeishev:3; Vayigash:3; Vayechi:3; Bo:3; Beshalach:3; Yitro|Yisro:3; Vayikra:3; Mishpatim:4; Vaera|Vaeira:4; Terumah:4; Tetzaveh:4; Ki Tisa|Ki Sisa:4; Tzav:4; Shemini:4; Bamidbar:4; Shelach|Shlach:4; Korach:4; Balak:4; Pinchas:4; Devarim:4; Vaetchanan|Vaeschanan:4; Vayakhel:5; Pekudei:5; Tazria:5; Metzora:5; Acharei Mot|Acharei Mos:5; Kedoshim:5; Emor:5; Behar:5; Bechukotai|Bechukosai:5; Naso:5; Behaalotecha|Behaaloscha:5; Chukat|Chukas:5; Matot|Matos:5; Masei:5; Eikev|Ekev:5; Reeh:5; Shoftim:5; Ki Teitzei|Ki Seitzei|Ki Tetze:5; Ki Tavo|Ki Savo:5; Nitzavim:5; Haazinu:5; Vayelech|Vayeilech:6; Vezot Haberacha|Vezos Habracha:6"},
+{q:"Name something in the Mishkan (Tabernacle)",
+ a:"Aron|Ark|Aron Hakodesh:1; Menorah:1; Mizbeach|Altar:1; Shulchan|Table:2; Keruvim|Cherubim|Keruv|Cherub:2; Luchot|Tablets|Two tablets:2; Mizbach Haketoret|Incense altar|Golden altar:3; Parochet|Curtain|Veil:3; Lechem Hapanim|Showbread|Shewbread:3; Ketoret|Incense:3; Kodesh Hakodashim|Holy of Holies:3; Kaporet|Ark cover|Mercy seat:4; Kiyor|Laver|Basin:4; Choshen|Breastplate:4; Ephod|Eifod:4; Kohen Gadol|High priest:4; Shemen|Oil|Olive oil:4; Kerashim|Beams|Planks|Boards:5; Adanim|Sockets:5; Yeriot|Tapestries:5; Urim Vetumim|Urim and Thummim:5; Bigdei Kehunah|Priestly garments:5; Mateh Aharon|Aarons staff|Aarons rod:5; Chatzer|Courtyard:5; Ammudim|Pillars:5; Sefer Torah:5; Tachash|Tachash skins:6; Tzitz|Headplate:6; Bariach|Middle bar|Bar:6; Tzintzenet|Jar of manna|Manna jar:6; Kelaim|Hangings:6; Masach|Screen:6; Yetedot|Pegs:6"},
+
+/* ---------- THE DEEP ---------- */
+{q:"Name a Jewish Nobel Prize winner", sur:true,
+ a:"Albert Einstein:1; Elie Wiesel:2; Bob Dylan:2; Richard Feynman:2; Yitzhak Rabin|Yitzchak Rabin:2; Shimon Peres:2; Menachem Begin:3; Henry Kissinger:3; Saul Bellow:4; Isaac Bashevis Singer:4; Shai Agnon|SY Agnon|Shmuel Yosef Agnon:4; Milton Friedman:4; Daniel Kahneman:4; Boris Pasternak:5; Harold Pinter:5; Nadine Gordimer:5; Robert Aumann|Yisrael Aumann:5; Ada Yonath:5; Dan Shechtman:5; Paul Ehrlich:5; Max Born:5; Paul Samuelson:5; Joseph Stiglitz:5; Paul Krugman:5; Murray Gell-Mann|Gell Mann:5; Steven Weinberg:5; Louise Gluck:5; Nelly Sachs:6; Imre Kertesz:6; Joseph Brodsky:6; Avram Hershko:6; Aaron Ciechanover:6; Rita Levi-Montalcini|Montalcini:6; Ernst Chain:6; Arno Penzias:6; Leon Lederman:6; Rene Cassin:6; Otto Loewi:6; Fritz Haber:6; Lev Landau:6; Ilya Frank:6; Robert Hofstadter:6; Rainer Weiss:6; Barry Barish:6; Selman Waksman:6"},
+{q:"Name a person from the Pesach, Purim or Chanukah story",
+ a:"Moshe|Moses:1; Pharaoh|Paroh:1; Mordechai|Mordecai:1; Esther:1; Haman:1; Yehuda Hamaccabi|Judah Maccabee|Judah the Maccabee|Yehuda Maccabee:1; Aharon|Aaron:2; Miriam:2; Achashverosh|Ahasuerus|Achashveirosh:2; Vashti:2; Matityahu|Mattathias|Mattityahu:2; Antiochus:2; Zeresh:3; Eliyahu|Elijah:3; Yocheved|Jochebed:4; Batya|Bithiah|Pharaohs daughter:4; Nachshon:4; Yitro|Jethro:4; Tzipora|Zipporah:4; Yehudit|Judith:4; Elazar|Eleazar:4; Yonatan|Jonathan:4; Shimon|Simon:4; Shifra|Shiphrah:5; Puah:5; Amram:5; Bigtan|Bigthan:5; Teresh:5; Charvonah|Harbona|Charvona:5; Chana and her seven sons|Chana|Hannah:5; Yochanan|John:5; Gershom:5; Hatach:6; Hegai:6; Parshandata:6; Nicanor:6; Memuchan:6; Eliezer:6"},
+{q:"Name a Jewish language or dialect",
+ a:"Hebrew|Ivrit:1; Yiddish:1; Ladino|Judeo-Spanish|Judezmo|Judaeo-Spanish:2; Aramaic:2; Judeo-Arabic:3; Yeshivish:4; Haketia|Hakitia|Haketiya:5; Judeo-Persian:5; Bukhori|Judeo-Tajik|Bukharian:5; Judeo-Italian:5; Juhuri|Judeo-Tat:6; Yevanic|Judeo-Greek:6; Judeo-Malayalam:6; Judeo-Georgian:6; Judeo-Berber:6; Shuadit|Judeo-Provencal:6; Lishana Deni|Lishanid Noshan|Judeo-Aramaic:6; Krymchak:6; Karaim:6; Judeo-Portuguese:6; Knaanic|Judeo-Czech:6; Zarphatic|Judeo-French:6; Judeo-Yemenite:6"},
+{q:"Name one of the 39 melachot (forbidden labours of Shabbat)",
+ a:"Mavir|Burning|Lighting a fire|Kindling|Lighting:1; Bishul|Cooking|Ofeh|Baking:1; Kotev|Writing:2; Mechabeh|Extinguishing:2; Boneh|Building:2; Hotzaah|Carrying|Transferring:2; Choresh|Ploughing|Plowing:3; Zorea|Sowing|Planting:3; Kotzer|Reaping|Harvesting:3; Borer|Selecting|Sorting:3; Tofer|Sewing:3; Korea|Tearing:3; Dash|Threshing:4; Tochen|Grinding:4; Lash|Kneading:4; Melaben|Whitening|Bleaching|Laundering|Washing clothes:4; Kosher|Tying a knot|Tying:4; Tzad|Trapping|Hunting:4; Shochet|Slaughtering:4; Mochek|Erasing:4; Soter|Demolishing|Destroying:4; Meamer|Gathering|Sheaving:5; Zoreh|Winnowing:5; Merakked|Sifting:5; Gozez|Shearing:5; Menapetz|Combing:5; Tzovea|Dyeing:5; Toveh|Spinning:5; Oreg|Weaving:5; Matir|Untying:5; Mafshit|Skinning:5; Meabed|Tanning:5; Memachek|Smoothing|Scraping:5; Mechatech|Cutting:5; Makeh Bepatish|Final blow|Finishing:5; Meisach|Warping:6; Oseh Shtei Batei Nirin|Making two loops:6; Potzea|Separating threads|Unravelling:6; Mesartet|Marking lines|Scoring:6"},
+{q:"Name a tractate (masechet) of the Mishnah or Talmud",
+ a:"Avot|Pirkei Avot|Ethics of the Fathers|Pirkei Avos:1; Berachot|Brachot|Berachos:1; Shabbat|Shabbos:1; Pesachim:2; Megillah:2; Bava Kamma|Bava Kama:2; Bava Metzia:2; Sanhedrin:2; Yoma:3; Sukkah:3; Rosh Hashanah:3; Ketubot|Kesubos:3; Bava Batra|Bava Basra:3; Beitzah:4; Taanit|Taanis:4; Eruvin:4; Gittin:4; Kiddushin:4; Chullin:4; Moed Katan:5; Chagigah:5; Shekalim:5; Yevamot|Yevamos:5; Nedarim:5; Nazir:5; Sotah:5; Makkot|Makkos:5; Shevuot|Shevuos:5; Avodah Zarah:5; Zevachim:5; Menachot|Menachos:5; Niddah:5; Peah:5; Challah:5; Eduyot:6; Horayot:6; Bechorot:6; Arachin:6; Temurah:6; Keritot:6; Meilah:6; Tamid:6; Middot:6; Kinnim:6; Kelim:6; Ohalot:6; Negaim:6; Parah:6; Tahorot:6; Mikvaot:6; Machshirin:6; Zavim:6; Tevul Yom:6; Yadayim:6; Uktzin:6; Demai:6; Kilayim:6; Sheviit:6; Terumot:6; Maaserot:6; Maaser Sheni:6; Orlah:6; Bikkurim:6"},
+{q:"Name a famous Jewish figure born after 1500",
+ a:"Theodor Herzl|Herzl:1; David Ben-Gurion|Ben Gurion:1; Golda Meir|Golda:1; Baal Shem Tov|Besht:2; Vilna Gaon|Gra:2; Lubavitcher Rebbe|Rebbe|Menachem Mendel Schneerson|Schneerson:2; Anne Frank:2; Jonathan Sacks|Lord Sacks|Sacks:2; Arizal|Ari|Yitzchak Luria|Isaac Luria:3; Rema|Moshe Isserles:3; Maharal|Maharal of Prague:3; Chafetz Chaim|Chofetz Chaim:3; Rav Kook|Rabbi Kook|Kook:3; Ovadia Yosef:3; Moses Montefiore|Montefiore:3; Nachman of Breslov|Rebbe Nachman:3; Chaim Weizmann|Weizmann:3; Menachem Begin|Begin:3; Eliezer Ben-Yehuda|Ben Yehuda:3; Menasseh ben Israel:4; Samson Raphael Hirsch|Rav Hirsch:4; Baba Sali:4; Ramchal|Moshe Chaim Luzzatto|Luzzatto:4; Ben Ish Chai|Yosef Chaim:4; Spinoza|Baruch Spinoza:4; Moses Mendelssohn|Mendelssohn:4; Alter Rebbe|Shneur Zalman|Baal Hatanya:4; Chatam Sofer|Chasam Sofer:4; Akiva Eiger:4; Moshe Feinstein|Rav Moshe:4; Soloveitchik|The Rav:4; Zev Jabotinsky|Jabotinsky:4; Hannah Szenes|Hannah Senesh|Szenes:4; Shlomo Carlebach|Carlebach:4; Chazon Ish:4; Chaim Kanievsky:4; Rothschild|Nathan Rothschild:4; Chida|Chaim Yosef David Azulai:5; Or Hachaim|Chaim ibn Attar:5; Shabbetai Tzvi|Sabbatai Zevi:5; Aryeh Kaplan:5; Elchanan Wasserman:5; Rav Shach|Shach:5; Elyashiv:5; Yoel Teitelbaum|Satmar Rebbe:5; Israel Salanter|Yisrael Salanter:5; Dona Gracia|Gracia Nasi|Gracia Mendes:5; Don Yosef Nasi|Joseph Nasi:6; Gluckel of Hameln|Gluckel:6; Moses Gaster|Haham Gaster:6; David Nieto|Haham Nieto:6; Solomon Gaon|Haham Gaon:6; Steipler:6"},
+
+/* ---------- THE ABYSS ---------- */
+{q:"Name a judge or leader from the book of Shoftim (Judges) or just before the kings",
+ a:"Gideon|Gidon:1; Shimshon|Samson:1; Devorah|Deborah:1; Shmuel|Samuel:2; Yehoshua|Joshua:2; Ehud:3; Otniel|Othniel:3; Yiftach|Jephthah:3; Barak:3; Eli:3; Shamgar:4; Yael|Jael:4; Tola:5; Yair|Jair:5; Avimelech|Abimelech:5; Ivtzan|Ibzan:6; Elon:6; Avdon|Abdon:6"},
+{q:"Name a city famous for its yeshivot or Jewish learning (any era)",
+ a:"Jerusalem|Yerushalayim:1; Vilna|Vilnius:1; Lakewood:2; Bnei Brak:2; Tzfat|Safed:2; Volozhin:3; Ponevezh|Panevezys:3; Mir:3; Yavneh|Yavne:3; Prague:3; Gateshead:3; Manchester:3; Slabodka:4; Telz|Telshe|Telshi:4; Sura:4; Pumbedita:4; Cordoba|Cordova:4; Toledo:4; Krakow|Cracow:4; Lublin:4; Baghdad:4; Amsterdam:4; Brisk|Brest:4; Lubavitch:4; Tiberias:4; Hebron|Chevron:4; Nehardea:5; Troyes:5; Fez|Fes:5; Kairouan:5; Mainz|Mayence:5; Worms:5; Speyer:5; Pressburg|Bratislava:5; Frankfurt:5; Djerba:5; Salonika|Thessaloniki:5; Lomza:5; Radin:5; Kelm:5; Novardok|Novogrudok:5; Gerona|Girona:5; Barcelona:5; Tzippori|Sepphoris:5; Kovno|Kaunas:5; Grodno:5; Pinsk:5; Berlin:5; Livorno|Leghorn:6; Narbonne:6; Lunel:6; Usha:6; Lod|Lydda:6; Lizhensk|Lyzhansk:6"},
+{q:"Name an English word that comes from Hebrew",
+ a:"Amen:1; Hallelujah|Alleluia:1; Kosher:1; Shalom:1; Sabbath:2; Rabbi:2; Torah:2; Menorah:2; Mazel tov|Mazal tov:2; Bar mitzvah|Bat mitzvah:2; Messiah:3; Kibbutz:3; Chutzpah|Chutzpa:3; Kabbalah|Cabbala|Cabala:3; Shekel:3; Satan:4; Cherub|Cherubim:4; Seraph|Seraphim:4; Manna:4; Hosanna:4; Golem:4; Maven:4; Eden:4; Tikkun olam:4; Jubilee:5; Behemoth:5; Leviathan:5; Shibboleth:5; Sabbatical:5; Sabra:5; Sapphire:6; Cider:6; Myrrh:6; Camel:6; Sack:6; Hyssop:6; Alphabet:6"},
+{q:"Name a classic Jewish book (not a book of Tanach)",
+ a:"Mishneh Torah|Yad Hachazakah|Mishna Torah:1; Shulchan Aruch:1; Talmud|Gemara|Mishnah:1; Haggadah:2; Mishnah Berurah:2; Moreh Nevuchim|Guide for the Perplexed:2; Tanya:2; Zohar:2; Kitzur Shulchan Aruch:2; Kuzari:3; Mesillat Yesharim|Path of the Just|Mesilas Yesharim:3; Chovot Halevavot|Duties of the Heart|Chovos Halevavos:3; Midrash Rabbah|Midrash Rabba:3; Ein Yaakov:4; Ben Ish Chai:4; Shemirat Halashon|Shmiras Halashon:4; Sefer Hachinuch:4; Orchot Tzaddikim:4; Shaarei Teshuvah:4; Arba Turim|Tur:4; Yalkut Yosef:4; Ohr Hachaim|Or Hachaim:4; Kli Yakar:4; Nefesh Hachaim:5; Sefer Yetzirah:5; Derech Hashem:5; Likutei Moharan:5; Kedushat Levi:5; Noam Elimelech:5; Sfat Emet|Sefat Emes:5; Netivot Olam:5; Gur Aryeh:5; Pele Yoetz:5; Meam Loez|Me'am Lo'ez:5; Sefer Hamitzvot:5; Chayei Adam:5; Aruch Hashulchan:5; Kaf Hachaim:5; Igrot Moshe:5; Michtav MeEliyahu:5; Sforno:5; Midrash Tanchuma:5; Sifrei:5; Mechilta:5; Yalkut Shimoni:5; Pirkei deRabbi Eliezer:5; Mei Hashiloach:6; Tiferet Yisrael:6; Shaarei Kedusha:6; Etz Chaim:6; Pachad Yitzchak:6"},
+{q:"Name an animal mentioned in Tanach",
+ a:"Snake|Serpent|Nachash:1; Lion|Aryeh:1; Donkey|Ass|Chamor:1; Sheep|Lamb:1; Ox|Cow|Bull|Calf|Cattle:1; Ram|Ayil:2; Camel|Camels:2; Dove|Yonah:2; Raven|Orev:2; Frog|Frogs:2; Locust|Locusts:2; Fish|Big fish|Whale:2; Goat|Goats:2; Horse|Horses:3; Bear|Bears:3; Eagle|Nesher:3; Wolf:3; Quail|Slav:3; Dog|Dogs:3; Leopard:4; Fox|Foxes|Jackal:4; Deer|Hart|Gazelle|Ayal:4; Lice|Gnat|Gnats:4; Bee|Bees:4; Ant|Ants:4; Pig|Swine|Chazir:4; Hornet:5; Mouse:5; Hare|Arnevet:5; Hyrax|Shafan|Rock badger|Coney:5; Stork|Chasidah:5; Ostrich:5; Owl:5; Bat:5; Vulture:5; Hawk:5; Peacock|Peacocks:5; Ape|Apes|Monkey|Monkeys:5; Scorpion:5; Leviathan:5; Behemoth:5; Viper|Adder:5; Sparrow|Tzippor:5; Hoopoe|Duchifat:6; Reem|Unicorn|Wild ox:6; Tachash:6; Flea:6; Moth:6; Worm:6; Chameleon:6; Lizard:6; Gecko:6; Partridge:6"},
+{q:"Name a Jewish community or ethnic group",
+ a:"Ashkenazi|Ashkenazim|Ashkenazic:1; Sephardi|Sephardim|Sephardic:1; Mizrachi|Mizrahi|Mizrachim:2; Yemenite|Teimani|Teimanim:2; Ethiopian|Beta Israel:2; Persian|Iranian:3; Moroccan:3; Iraqi|Bavli:3; Chassidic|Hasidic|Chassidim:3; Bukharian|Bukharan:4; Syrian|Halabi|Shami:4; Tunisian:4; Turkish:4; Western Sephardi|Spanish and Portuguese|S&P|Portuguese:4; Litvish|Litvak|Litvaks:4; Yekke|Yekkes|German:4; Polish:4; Russian:4; Georgian:5; Mountain Jews|Juhuro:5; Bene Israel:5; Cochin Jews|Cochini:5; Baghdadi:5; Romaniote:5; Italkim|Italian:5; Karaites|Karaite:5; Kurdish:5; Libyan:5; Djerban:5; Algerian:5; Egyptian:5; Hungarian:5; Anusim|Conversos|Marranos|Crypto-Jews:5; Kaifeng Jews|Kaifeng:6; Bnei Menashe:6; Lemba:6; Chuetas|Xuetes:6; Abayudaya:6; Afghan:6; Krymchaks|Krymchak:6"}
+];
+
+/* =====================================================================
+   ANSWER MATCHING — forgiving of spelling & transliteration
+   ===================================================================== */
+const PREFIXES = ["the","a","an","rabbi","rav","rebbe","reb","king","queen","parashat","parshat","parshas","parsha","parasha","sefer","masechet","masechta","tractate","book","of","megillat","megilat","tribe","mount","haham","sir","lord"];
+function norm(s){
+  let x = s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
+    .replace(/&/g," and ").replace(/[-_/.'’`]/g," ").replace(/[^a-z0-9 ]/g,"")
+    .replace(/\s+/g," ").trim();
+  let changed = true;
+  while(changed){
+    changed = false;
+    for(const p of PREFIXES){
+      if(x.startsWith(p+" ") && x.length > p.length+1){ x = x.slice(p.length+1); changed = true; }
+    }
+  }
+  x = x.replace(/ /g,"").replace(/kh/g,"h").replace(/ch/g,"h").replace(/ph/g,"f").replace(/th/g,"t")
+       .replace(/ck/g,"k").replace(/tz/g,"z").replace(/ts/g,"z").replace(/q/g,"k").replace(/w/g,"v")
+       .replace(/y/g,"i").replace(/(.)\1+/g,"$1");
+  if(x.length > 3) x = x.replace(/([aeiou])h$/,"$1");
+  return x;
+}
+const ts = x => x.replace(/t/g,"s");   // Shavuot ↔ Shavuos etc.
+
+function lev(a,b,max){
+  if(Math.abs(a.length-b.length) > max) return 99;
+  let prev = Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    const cur=[i]; let rowMin=i;
+    for(let j=1;j<=b.length;j++){
+      cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+      if(cur[j]<rowMin) rowMin=cur[j];
+    }
+    if(rowMin>max) return 99;
+    prev=cur;
+  }
+  return prev[b.length];
+}
+
+function parseLevel(L){
+  return L.a.split(";").map(s=>s.trim()).filter(Boolean).map(s=>{
+    const k = s.lastIndexOf(":");
+    let names = s.slice(0,k).split("|").map(x=>x.trim());
+    const extra = [];
+    if(L.sur) names.forEach(nm=>{ const w=nm.split(" "); if(w.length>1) extra.push(w[w.length-1]); });
+    const keys = [...new Set([...names,...extra].map(norm))].filter(Boolean);
+    return {label:names[0], alt:names.slice(1), tier:+s.slice(k+1), keys};
+  });
+}
+LEVELS.forEach(L=>L.answers=parseLevel(L));
+
+function findAnswer(raw, answers){
+  const r = raw.trim(); if(!r) return -1;
+  const cands = [norm(r)];
+  if(/es$/i.test(r)) cands.push(norm(r.slice(0,-2)));
+  if(/s$/i.test(r))  cands.push(norm(r.slice(0,-1)));
+  // 1. exact
+  for(const c of cands) for(let i=0;i<answers.length;i++)
+    for(const k of answers[i].keys) if(k===c || ts(k)===ts(c)) return i;
+  // 2. close spelling
+  let best=-1, bestD=99;
+  for(const c of cands) for(let i=0;i<answers.length;i++) for(const k of answers[i].keys){
+    const L=k.length, th = L>=13?3 : L>=8?2 : L>=5?1 : 0;
+    if(!th) continue;
+    const d = Math.min(lev(c,k,th), lev(ts(c),ts(k),th));
+    if(d<=th && d<bestD){bestD=d; best=i;}
+  }
+  if(best>=0) return best;
+  // 3. answer hidden inside a longer phrase ("the tribe of Judah")
+  let bestLen=0;
+  for(const c of cands) if(c.length>=4) for(let i=0;i<answers.length;i++) for(const k of answers[i].keys)
+    if(k.length>=4 && c.includes(k) && k.length>bestLen){bestLen=k.length; best=i;}
+  return best;
+}
+
+/* =====================================================================
+   SAVE DATA
+   ===================================================================== */
+const KEY = "mazillion.v1";
+let save = {levels:{}, timer:25, muted:false, celebrated:false};
+try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s) save = Object.assign(save,s); }catch(e){}
+function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(save)); }catch(e){} }
+const rec = i => save.levels[i] || (save.levels[i] = {best:0, tier:0, found:[], fails:0, passed:false});
+const starsFor = tier => tier>=5?3 : tier>=3?2 : tier>=1?1 : 0;
+/* ONE NEW LEVEL PER DAY: a level opens the day AFTER the one before it was passed.
+   Add ?test to the web address to skip the daily wait (for checking levels). */
+const TEST = /[?&]test\b/.test(location.search);
+const today = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const unlocked = i => {
+  if(i===0) return true;
+  const p = save.levels[i-1];
+  if(!p || !p.passed) return false;
+  if(save.levels[i] && save.levels[i].tried) return true;   // already started it on its day
+  return TEST || p.passedOn !== today();
+};
+const waitingForTomorrow = i => i>0 && i<30 && save.levels[i-1] && save.levels[i-1].passed && !unlocked(i);
+function untilMidnight(){
+  const n=new Date(), m=new Date(n); m.setHours(24,0,0,0);
+  const mins=Math.ceil((m-n)/60000), h=Math.floor(mins/60);
+  return h ? `${h}h ${mins%60}m` : `${mins}m`;
+}
+function tomorrowHTML(i){ return `<b>🌙 Level ${i+1} opens tomorrow</b>Come back in ${untilMidnight()} for your next dive (${(i+1)*10}m down!). Meanwhile, replay any level to hunt for rarer answers.`; }
+
+function updateTotals(){
+  let st=0, pts=0;
+  for(const k in save.levels){ st+=starsFor(save.levels[k].tier); pts+=save.levels[k].best; }
+  $("totals").textContent = `⭐ ${st}/90 · ${pts} pts`;
+}
+
+/* =====================================================================
+   HELPERS: DOM, SOUND, ART
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+function show(id){ ["home","map","play","result"].forEach(s=>$(s).classList.toggle("hidden",s!==id)); window.scrollTo(0,0); }
+function setSea(zone){ document.body.style.background = ZONES[zone].bg; }
+
+let actx=null;
+function beep(freqs, dur=0.12, type="sine", vol=0.15){
+  if(save.muted) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    freqs.forEach((f,i)=>{
+      const o=actx.createOscillator(), g=actx.createGain(), t=actx.currentTime+i*dur;
+      o.type=type; o.frequency.value=f; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur*1.6);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur*1.7);
+    });
+  }catch(e){}
+}
+const sfx = {
+  wrong:()=>beep([220,180],0.1,"square",0.07),
+  win:(tier)=>beep([523,659,784,1047].slice(0,Math.min(4,1+Math.ceil(tier/2))).concat(tier>=6?[1319]:[]),0.11,"triangle",0.16),
+  fail:()=>beep([392,330,262],0.16,"triangle",0.12),
+  tick:()=>beep([880],0.04,"square",0.04)
+};
+
+// Our little fish mascot, Dagi (size/colour vary by tier)
+function fish(colour="#ffd166", w=130, extra=""){
+  return `<svg viewBox="0 0 160 110" width="${w}" ${extra} aria-hidden="true">
+    <path d="M118 55 L152 28 Q146 55 152 82 Z" fill="${colour}" stroke="#152a63" stroke-width="4" stroke-linejoin="round"/>
+    <ellipse cx="70" cy="55" rx="58" ry="38" fill="${colour}" stroke="#152a63" stroke-width="4"/>
+    <path d="M60 19 Q78 4 96 22" fill="${colour}" stroke="#152a63" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M84 34 Q96 55 84 76" fill="none" stroke="#152a63" stroke-width="3" opacity=".35"/>
+    <circle cx="38" cy="46" r="10" fill="#fff" stroke="#152a63" stroke-width="3"/>
+    <circle cx="35" cy="47" r="4.5" fill="#152a63"/>
+    <path d="M22 66 Q30 72 38 66" fill="none" stroke="#152a63" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M64 62 Q72 76 60 82" fill="#fff" opacity=".35"/>
+  </svg>`;
+}
+
+/* Bubbles in the background */
+(function(){
+  const b=$("bubbles");
+  for(let i=0;i<16;i++){
+    const s=document.createElement("span"), sz=6+Math.random()*18;
+    s.style.cssText=`left:${Math.random()*100}%;width:${sz}px;height:${sz}px;animation-duration:${8+Math.random()*10}s;animation-delay:${-Math.random()*15}s`;
+    b.appendChild(s);
+  }
+})();
+
+/* Confetti (gold & white bubbles) */
+function confetti(n=120){
+  const c=$("confetti"), ctx=c.getContext("2d");
+  c.width=innerWidth; c.height=innerHeight;
+  const cols=["#ffd166","#fff","#7fd1e8","#f59a98","#b3a6ff"];
+  const P=Array.from({length:n},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:3+Math.random()*5,c:cols[Math.random()*cols.length|0],a:Math.random()*6}));
+  let f=0;
+  (function step(){
+    ctx.clearRect(0,0,c.width,c.height);
+    P.forEach(p=>{p.x+=p.vx+Math.sin(p.a+f/12);p.y+=p.vy;ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();});
+    if(++f<200) requestAnimationFrame(step); else ctx.clearRect(0,0,c.width,c.height);
+  })();
+}
+
+/* =====================================================================
+   HOME
+   ===================================================================== */
+$("mascotHome").innerHTML = fish("#ffd166",130,'class="mascot"');
+$("tierKey").innerHTML = TIERS.slice(1).map(t=>`<div class="tier" style="background:${t.c}">${t.n}<small>${t.p} pts</small></div>`).join("");
+function paintTimerSeg(){ [...$("timerSeg").children].forEach(b=>b.classList.toggle("on", +b.dataset.t===save.timer)); }
+$("timerSeg").onclick = e=>{ if(e.target.dataset.t!==undefined){ save.timer=+e.target.dataset.t; persist(); paintTimerSeg(); } };
+$("startBtn").onclick = ()=>{ beep([523,784],.08,"triangle",.1); openMap(); };
+$("mapHome").onclick = ()=>{ setSea(0); show("home"); };
+let resetArmed=false;
+$("resetBtn").onclick = ()=>{
+  if(!resetArmed){ resetArmed=true; $("resetBtn").textContent="Tap again to wipe all progress"; setTimeout(()=>{resetArmed=false;$("resetBtn").textContent="Reset progress";},4000); return; }
+  save.levels={}; save.celebrated=false; persist(); updateTotals(); resetArmed=false; $("resetBtn").textContent="Progress reset ✓";
+};
+$("muteBtn").onclick = ()=>{ save.muted=!save.muted; persist(); $("muteBtn").textContent=save.muted?"🔇":"🔊"; };
+$("muteBtn").textContent = save.muted?"🔇":"🔊";
+
+/* =====================================================================
+   MAP
+   ===================================================================== */
+function openMap(){
+  stopTimer();
+  let html="", nextIdx=-1;
+  for(let i=0;i<30;i++) if(unlocked(i) && !rec(i).passed){ nextIdx=i; break; }
+  ZONES.forEach((z,zi)=>{
+    html += `<div class="zone"><h2>${z.n}</h2><p>${z.d} · ${zi*60+10}–${zi*60+60}m down</p></div><div class="grid">`;
+    for(let i=zi*6;i<zi*6+6;i++){
+      const r=save.levels[i], open=unlocked(i), s=r?starsFor(r.tier):0;
+      html += open
+        ? `<button class="lvl ${i===nextIdx?"next":""}" data-i="${i}"><div class="n">${i+1}</div><div class="d">${(i+1)*10}m</div><div class="st">${"★".repeat(s)}${"☆".repeat(3-s)}</div></button>`
+        : waitingForTomorrow(i) ? `<div class="lvl locked"><div class="n">🌙</div><div class="d">tomorrow</div></div>`
+        : `<div class="lvl locked"><div class="n">🔒</div><div class="d">${(i+1)*10}m</div></div>`;
+    }
+    html += `</div>`;
+  });
+  $("mapZones").innerHTML = html;
+  $("mapZones").querySelectorAll("button.lvl").forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));
+  const done = LEVELS.every((_,i)=>save.levels[i] && save.levels[i].passed);
+  let waitIdx=-1; for(let i=1;i<30;i++) if(waitingForTomorrow(i)){ waitIdx=i; break; }
+  $("tomorrowMap").classList.toggle("hidden", waitIdx<0);
+  if(waitIdx>=0) $("tomorrowMap").innerHTML = tomorrowHTML(waitIdx);
+  $("allDone").classList.toggle("hidden",!done);
+  setSea(nextIdx>=0 ? Math.floor(nextIdx/6) : 4);
+  show("map");
+  updateTotals();
+  if(nextIdx>=6){ const el=$("mapZones").querySelector(".lvl.next"); if(el) setTimeout(()=>el.scrollIntoView({block:"center",behavior:"smooth"}),100); }
+}
+
+/* =====================================================================
+   PLAY
+   ===================================================================== */
+let cur=0, tried=[], timerId=null, tStart=0, tLen=0, lastSec=-1, playing=false;
+
+function startLevel(i){
+  if(!unlocked(i)){ openMap(); return; }
+  cur=i; tried=[]; playing=true;
+  if(!rec(i).tried){ rec(i).tried=true; persist(); }
+  const z=Math.floor(i/6);
+  setSea(z);
+  $("pLevel").textContent = `Level ${i+1}`;
+  $("pZone").textContent = `${ZONES[z].n} · ${(i+1)*10}m`;
+  $("pQuestion").textContent = LEVELS[i].q;
+  $("feedback").textContent = ""; $("tried").innerHTML="";
+  $("answerInput").value = "";
+  show("play");
+  setTimeout(()=>$("answerInput").focus(),50);
+  startTimer();
+}
+
+function startTimer(){
+  stopTimer();
+  tLen = save.timer*1000;
+  $("timerWrap").classList.toggle("hidden", !tLen);
+  if(!tLen) return;
+  tStart = performance.now(); lastSec=-1;
+  const bar=$("timerBar");
+  (function loop(now){
+    const left = Math.max(0, tLen-(now-tStart)), frac = left/tLen;
+    bar.style.width = (frac*100)+"%";
+    bar.style.background = frac>.5 ? "#2a9d8f" : frac>.2 ? "#f4a259" : "#e0475b";
+    const sec=Math.ceil(left/1000);
+    if(sec<=5 && sec!==lastSec && sec>0){ sfx.tick(); lastSec=sec; }
+    if(left<=0){ timeUp(); return; }
+    timerId=requestAnimationFrame(loop);
+  })(tStart);
+}
+function stopTimer(){ if(timerId) cancelAnimationFrame(timerId); timerId=null; }
+
+$("answerForm").onsubmit = e=>{
+  e.preventDefault();
+  if(!playing) return;
+  const inp=$("answerInput"), raw=inp.value.trim();
+  if(!raw) return;
+  const idx = findAnswer(raw, LEVELS[cur].answers);
+  if(idx>=0){ success(idx, raw); return; }
+  // wrong
+  sfx.wrong();
+  if(!tried.includes(raw)) tried.push(raw);
+  $("feedback").textContent = "Not on the list — try another!";
+  $("tried").innerHTML = tried.map(t=>`<span>${esc(t)}</span>`).join("");
+  inp.classList.remove("shake"); void inp.offsetWidth; inp.classList.add("shake");
+  inp.value=""; inp.focus();
+};
+$("giveUpBtn").onclick = ()=>{ if(playing) timeUp(true); };
+$("quitBtn").onclick = ()=>{ playing=false; openMap(); };
+
+function esc(s){ return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* =====================================================================
+   RESULTS
+   ===================================================================== */
+function success(idx, raw){
+  playing=false; stopTimer();
+  const L=LEVELS[cur], ans=L.answers[idx], T=TIERS[ans.tier], r=rec(cur);
+  const isNew = !r.found.includes(idx);
+  const improved = T.p > r.best;
+  if(isNew) r.found.push(idx);
+  if(!r.passed) r.passedOn = today();
+  r.best=Math.max(r.best,T.p); r.tier=Math.max(r.tier,ans.tier); r.passed=true;
+  persist(); updateTotals();
+  sfx.win(ans.tier);
+  if(ans.tier>=5) confetti(ans.tier===6?180:90);
+
+  const s = starsFor(ans.tier);
+  const counts=[0,0,0,0,0,0,0]; L.answers.forEach(a=>counts[a.tier]++);
+  const dist = TIERS.slice(1).map((t,i)=>counts[i+1]?`<div style="flex:${counts[i+1]};background:${t.c}" title="${t.n}: ${counts[i+1]}"></div>`:"").join("");
+  const lines = {
+    1:"A solid start — but everyone thought of that one!",
+    2:"Nice! A fair few people would have said that.",
+    3:"Ooh, good one. You're getting into deeper water.",
+    4:"Very nice — that's a proper rare catch!",
+    5:"Wow! Hardly anyone goes that deep.",
+    6:"ONE IN A MAZILLION! You found a Leviathan! 🐋"
+  };
+  $("resultCard").innerHTML = `
+    ${fish(T.c, 80+ans.tier*14, 'class="fishbig"')}
+    <h2>${T.n}!</h2>
+    <div class="yours">“${esc(ans.label)}”${ans.alt.length?` <span style="opacity:.6;font-size:14px">(${esc(ans.alt[0])})</span>`:""}</div>
+    <div class="pts">+${T.p} pts</div>
+    <div class="stars">${"⭐".repeat(s)}<span class="off">${"⭐".repeat(3-s)}</span></div>
+    <p>${lines[ans.tier]}</p>
+    ${!isNew?`<p style="font-size:14px;opacity:.7;margin-top:4px">(You've caught that one before.)</p>`:""}
+    ${improved&&r.found.length>1?`<p style="font-weight:600;color:#2a9d8f;margin-top:4px">New best for this level!</p>`:""}
+    <div class="dist">${dist}</div>
+    <div class="distlabel">How rare the answers are on this level</div>
+    <div class="found">You've found <b>${r.found.length}</b> of <b>${L.answers.length}</b> answers here</div>
+    <div class="btnrow">
+      ${cur>=29 ? `<button class="btn block" id="nextBtn">Back to the map 🐋</button>`
+        : unlocked(cur+1) ? `<button class="btn block" id="nextBtn">Next level ▶</button>`
+        : `<div class="tomorrow">${tomorrowHTML(cur+1)}</div>`}
+      <button class="btn ghost block" id="againBtn">Dive again — find a rarer one</button>
+      <button class="link" id="revealBtn">Show all answers (spoilers!)</button>
+      <div id="reveal"></div>
+      <button class="link" id="mapBtn">← Map</button>
+    </div>`;
+  wireResult();
+  show("result");
+  const allDone = LEVELS.every((_,i)=>save.levels[i] && save.levels[i].passed);
+  if(allDone && !save.celebrated){ save.celebrated=true; persist(); setTimeout(()=>confetti(220),600); }
+}
+
+function timeUp(gaveUp=false){
+  playing=false; stopTimer(); sfx.fail();
+  const r=rec(cur); r.fails++; persist();
+  const canSkip = r.fails>=2 && !r.passed;
+  $("resultCard").innerHTML = `
+    ${fish("#b9cde0",120,'class="fishbig" style="transform:rotate(12deg)"')}
+    <h2>${gaveUp?"Surfaced!":"Out of air!"}</h2>
+    <p>${tried.length?`None of your ${tried.length} guess${tried.length>1?"es were":" was"} on the list.`:"No answer that time."} Take a breath and dive again.</p>
+    <div class="btnrow">
+      <button class="btn block" id="againBtn">Try again</button>
+      ${canSkip?`<button class="btn ghost block" id="skipBtn">Show answers &amp; move on</button>`:""}
+      <div id="reveal"></div>
+      <button class="link" id="mapBtn">← Map</button>
+    </div>`;
+  wireResult();
+  if(canSkip) $("skipBtn").onclick = ()=>{
+    if(!r.passed) r.passedOn = today();
+    r.passed=true; persist(); updateTotals();
+    showAnswers();
+    $("skipBtn").outerHTML = (cur<29 && !unlocked(cur+1)) ? `<div class="tomorrow">${tomorrowHTML(cur+1)}</div><button class="btn block" id="nextBtn">Back to the map</button>` : `<button class="btn block" id="nextBtn">${cur<29?"Next level ▶":"Back to the map"}</button>`;
+    $("nextBtn").onclick = goNext;
+  };
+  show("result");
+}
+
+function goNext(){ if(cur<29 && unlocked(cur+1)) startLevel(cur+1); else openMap(); }
+function wireResult(){
+  if($("nextBtn")) $("nextBtn").onclick = goNext;
+  if($("againBtn")) $("againBtn").onclick = ()=>startLevel(cur);
+  if($("mapBtn")) $("mapBtn").onclick = openMap;
+  if($("revealBtn")) $("revealBtn").onclick = ()=>{ $("revealBtn").remove(); showAnswers(); };
+}
+function showAnswers(){
+  const L=LEVELS[cur], r=rec(cur);
+  let html="";
+  for(let t=1;t<=6;t++){
+    const list=L.answers.map((a,i)=>({a,i})).filter(o=>o.a.tier===t);
+    if(!list.length) continue;
+    html += `<div class="tiergroup"><h4>${TIERS[t].n} · ${TIERS[t].p} pts</h4><div class="chips" style="justify-content:flex-start">${
+      list.map(o=>`<span class="chip ${r.found.includes(o.i)?"got":""}" style="background:${TIERS[t].c}">${esc(o.a.label)}</span>`).join("")
+    }</div></div>`;
+  }
+  $("reveal").innerHTML = `<div style="text-align:left;margin-top:6px">${html}<p style="font-size:12px;opacity:.65;margin-top:10px">Outlined = ones you've found.</p></div>`;
+}
+
+/* Pause timer if the tab is hidden; Esc goes back to map */
+document.addEventListener("keydown",e=>{ if(e.key==="Escape" && playing){ playing=false; openMap(); } });
+
+/* =====================================================================
+   ADD TO HOME SCREEN
+   ===================================================================== */
+let installEvt=null;
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+if(standalone) $("installBtn").classList.add("hidden");
+addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installEvt=e; });
+addEventListener("appinstalled", ()=>$("installBtn").classList.add("hidden"));
+$("installBtn").onclick = async ()=>{
+  if(installEvt){ installEvt.prompt(); await installEvt.userChoice; installEvt=null; return; }
+  $("installSteps").innerHTML = isIOS
+    ? `<ol><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button (square with an arrow ↑)</li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b></li></ol><p style="font-size:14px;opacity:.75;margin-bottom:12px">Tip: on iPhone the Home Screen version keeps its own progress, so do your dives from there.</p>`
+    : `<ol><li>Tap your browser's <b>menu</b> (⋮ in Chrome)</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b></li><li>Tap <b>Install</b> / <b>Add</b></li></ol>`;
+  $("installModal").classList.remove("hidden");
+};
+$("installClose").onclick = ()=>$("installModal").classList.add("hidden");
+if("serviceWorker" in navigator) addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+
+/* Refresh the map at midnight if left open */
+setInterval(()=>{ if(!$("map").classList.contains("hidden")) openMap(); }, 60000);
+
+/* =====================================================================
+   START
+   ===================================================================== */
+paintTimerSeg(); updateTotals(); setSea(0); show("home");
+</script>
+</body>
+</html>

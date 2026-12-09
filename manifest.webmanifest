@@ -1,0 +1,15 @@
+{
+  "name": "Mazillion — Jewish Trivia Dive",
+  "short_name": "Mazillion",
+  "description": "The Jewish trivia dive where the rarest answers win. One new level a day.",
+  "start_url": "/mazillion/",
+  "scope": "/mazillion/",
+  "display": "standalone",
+  "background_color": "#1f3c88",
+  "theme_color": "#1f3c88",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
